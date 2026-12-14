@@ -141,10 +141,26 @@ dependencies {
   // "ksp"(libs.moshi.kotlin.codegen)
 }
 
-// Robolectric fetches its instrumented Android runtime independently of Gradle.
-// Use Maven Central's canonical HTTPS endpoint and expose full test failures in CI.
+// All current Robolectric test classes explicitly target API 36.
+// Resolve the exact instrumented runtime through Gradle's artifact-only resolver,
+// rather than Robolectric's separate POM/checksum downloader.
+val robolectricAndroid36 by configurations.creating {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+  isTransitive = false
+}
+dependencies {
+  add(robolectricAndroid36.name, "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7@jar")
+}
+val robolectricRuntimeDir = layout.buildDirectory.dir("robolectric-runtime")
+val prepareRobolectricRuntime by tasks.registering(Sync::class) {
+  from(robolectricAndroid36)
+  into(robolectricRuntimeDir)
+}
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-  systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+  dependsOn(prepareRobolectricRuntime)
+  inputs.files(robolectricAndroid36)
+  systemProperty("robolectric.dependency.dir", robolectricRuntimeDir.get().asFile.absolutePath)
   testLogging {
     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     showCauses = true
