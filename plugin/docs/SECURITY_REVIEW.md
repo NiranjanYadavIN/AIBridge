@@ -18,3 +18,6 @@ Scope: production Worker, identity/session routes, static fetch, quota ledger, a
 - P1: encrypted website state relies on the provider's single-use authorization code; local cookie logout does not revoke stolen sessions or provider SSO. Add server-side session revocation and replay protection before public use.
 - P1: real edge limits, retention/deletion, dependency scanning, incident recovery, actual cost reconciliation and independent security verification.
 - No automatic deployment, payment activation, public submission or enabling execution in this commit.
+
+## Session hardening follow-up
+Website login consumes encrypted OAuth state once in the Durable Object before token exchange; duplicate callbacks fail. One current website session per invited principal, at most 15 active sessions; login rotates the session, logout revokes it server-side, and expired records are pruned on mutation. Existing older session cookies require sign-in. This does not revoke provider SSO or MCP bearer tokens. Edge rate limiting and actual provider verification remain necessary.

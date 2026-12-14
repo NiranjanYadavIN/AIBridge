@@ -12,7 +12,8 @@
     "ADMIN_ENABLED": "true",
     "ADMIN_TOKEN": "local-test-only-not-production-0123456789",
     "BROWSER_VERIFIED": "true",
-    "LOCAL_BILLING_TEST": "true"
+    "LOCAL_BILLING_TEST": "true",
+    "ACCOUNT_ENABLED": "true"
   },
   "durable_objects": {
     "bindings": [

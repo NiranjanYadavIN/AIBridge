@@ -1,3 +1,4 @@
+import {accountTransition} from "./sessions.mjs";
 import {admitRequest} from "./rate.mjs";
 import {browserStatus,reserveBrowser,attachSession,finishBrowser} from "./browser-meter.mjs";
 import {LIMITS, BridgeError} from "./policy.mjs";
@@ -24,7 +25,16 @@ export class QuotaLedger {
   async fetch(request){
     try{
       if(request.method!=="POST")return new Response(null,{status:405});
-      const {op,principal,count,expectedVersion,settings,jobId,sessionId,closed,elapsedMs}=await request.json();
+      const {op,principal,count,expectedVersion,settings,jobId,sessionId,closed,elapsedMs,stateId,exp}=await request.json();
+      if(["account_consume_state","account_create_session","account_check_session","account_revoke_session"].includes(op)){
+        if(this.env.ACCOUNT_ENABLED!=="true")throw new BridgeError("ACCOUNT_DISABLED","Account service disabled.");
+        const result=await this.ctx.storage.transaction(async txn=>{
+          const next=accountTransition(await txn.get("accountSessions"),op,{principal,sessionId,stateId,exp},Date.now());
+          if(op!=="account_check_session")await txn.put("accountSessions",next.state);
+          return {valid:next.valid};
+        });
+        return Response.json({ok:true,...result});
+      }
       if(op==="admin_get"||op==="admin_save"){
         if(this.env.ADMIN_ENABLED!=="true")throw new BridgeError("ADMIN_DISABLED","Admin access disabled.");
         const result=await this.ctx.storage.transaction(async txn=>{

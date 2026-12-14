@@ -1,3 +1,4 @@
+import {accountTransition} from "../src/sessions.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPair,SignJWT,base64url} from "jose";
@@ -17,14 +18,16 @@ test("private OIDC flow: PKCE, encrypted state, nonce and invite binding",async(
 test("complete local login callback, isolated usage, logout and invalid state",async()=>{
  const {flow,cookie}=await createLogin(c);const stateCookie=cookie.split(";")[0];
  const signed=await new SignJWT({nonce:flow.nonce}).setProtectedHeader({alg:"ES256"}).setIssuer(issuer).setAudience(c.client).setSubject("a").setIssuedAt().setExpirationTime("5m").sign(keys.privateKey);
- let exchanges=0;const opts={keySet:keys.publicKey,fetcher:async(u,o)=>{exchanges++;assert.equal(u,c.token);assert.equal(o.body.get("code_verifier"),flow.verifier);return Response.json({id_token:signed});}};
+ let exchanges=0,state;const meter=async(_e,op,principal,_count,extra)=>{if(op==="status")return {remainingReads:17,browserEnabled:false};const result=accountTransition(state,op,{principal,...extra});state=result.state;return {valid:result.valid};};const opts={meter,keySet:keys.publicKey,fetcher:async(u,o)=>{exchanges++;assert.equal(u,c.token);assert.equal(o.body.get("code_verifier"),flow.verifier);return Response.json({id_token:signed});}};
  const callback=state=>new Request(root+"/account/callback?code=fixture&state="+state,{headers:{cookie:stateCookie}});
  assert.equal((await handleAccount(callback("wrong"),env,opts)).status,400);assert.equal(exchanges,0);
  const r=await handleAccount(callback(flow.state),env,opts);assert.equal(r.status,303);assert.equal(r.headers.get("location"),"/account");
+ assert.equal((await handleAccount(callback(flow.state),env,opts)).status,400);assert.equal(exchanges,1);
  const session=r.headers.getSetCookie().find(x=>x.startsWith("__Host-aibridge-session=")).split(";")[0];
- const page=await handleAccount(new Request(root+"/account",{headers:{cookie:session}}),env,{meter:async(_e,op,p)=>{assert.equal(op,"status");assert.match(p,/^[a-f0-9]{64}$/);return {remainingReads:17,browserEnabled:false};}});
+ const page=await handleAccount(new Request(root+"/account",{headers:{cookie:session}}),env,{meter});
  assert.match(await page.text(),/<dd>17<\/dd>/);
  const removed=await handleAccount(new Request(root+"/account",{headers:{cookie:session}}),{...env,INVITED_SUBJECTS_JSON:'["b"]'});assert.match(await removed.text(),/Sign in with identity provider/);
- const logout=await handleAccount(new Request(root+"/account/logout",{method:"POST",headers:{origin:root,cookie:session}}),env);assert.equal(logout.status,303);assert.match(logout.headers.getSetCookie()[0],/Max-Age=0/);
+ const logout=await handleAccount(new Request(root+"/account/logout",{method:"POST",headers:{origin:root,cookie:session}}),env,{meter});assert.equal(logout.status,303);assert.match(logout.headers.getSetCookie()[0],/Max-Age=0/);
+ const revoked=await handleAccount(new Request(root+"/account",{headers:{cookie:session}}),env,{meter});assert.match(await revoked.text(),/Session ended/);
  assert.equal((await handleAccount(new Request(root+"/account"),{})).status,404);
 });

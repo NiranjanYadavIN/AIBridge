@@ -72,3 +72,15 @@ const frozen=await (await bill("balance",{owner:ownerA,now:fixedNow})).json();as
 console.log("PASS: real Durable Object sandbox billing: capture once under concurrency, wrong amount/state rejected, wallet isolation, atomic spend and dispute freeze");
 
 const rate=await Promise.all(Array.from({length:40},()=>get("/rate",{method:"POST"})));assert.equal(rate.filter(r=>r.ok).length,30);assert.equal(rate.filter(r=>r.status===429).length,10);console.log("PASS: atomic authenticated request admission");
+
+const sessionCall=(op,extra,p="a")=>get("/session-test",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({op,extra,p})});
+const sid="S".repeat(43),sid2="T".repeat(43),stateId="U".repeat(43),stateExp=Date.now()+290000;
+const attempts=await Promise.all(Array.from({length:8},()=>sessionCall("account_consume_state",{stateId,exp:stateExp})));
+assert.equal(attempts.filter(r=>r.ok).length,1);
+assert.equal((await sessionCall("account_create_session",{sessionId:sid,exp:Date.now()+800000})).status,200);
+assert.equal((await sessionCall("account_create_session",{sessionId:sid2,exp:Date.now()+800000})).status,200);
+assert.equal((await (await sessionCall("account_check_session",{sessionId:sid})).json()).valid,false);
+assert.equal((await (await sessionCall("account_check_session",{sessionId:sid2},"b")).json()).valid,false);
+assert.equal((await sessionCall("account_revoke_session",{sessionId:sid2})).status,200);
+assert.equal((await (await sessionCall("account_check_session",{sessionId:sid2})).json()).valid,false);
+console.log("PASS: durable one-use login states, session rotation, user isolation and revocation");
