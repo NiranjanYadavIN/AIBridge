@@ -9,7 +9,8 @@ import {BridgeError,LIMITS,safeError} from "./policy.mjs";
 export {QuotaLedger} from "./ledger.mjs";
 const headers={"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY","strict-transport-security":"max-age=31536000"};
 const json=(v,status=200,extra={})=>Response.json(v,{status,headers:{...headers,...extra}});
-export default {async fetch(request,env){
+// The production export always uses real authentication and quota bindings.
+export async function handleRequest(request,env,{auth=authenticate,admit=quotaCall,mcp=handleMcp}={}){
   const u=new URL(request.url);
   if(env.RESOURCE_URL){try{if(u.origin!==new URL(env.RESOURCE_URL).origin)return json({error:"HOST_NOT_ALLOWED"},403);}catch{return json({error:"CONFIG_ERROR"},503);}}
   if(u.pathname==="/account"||u.pathname.startsWith("/account/"))return handleAccount(request,env);
@@ -23,17 +24,18 @@ export default {async fetch(request,env){
   if(request.headers.has("origin"))return json({error:"ORIGIN_NOT_ALLOWED"},403); // server-to-server only
   if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405,{allow:"POST"});
   let principal;
-  try{principal=await authenticate(request,env);}catch(e){
+  try{principal=await auth(request,env);}catch(e){
     if(e instanceof BridgeError&&e.code==="AUTH_NOT_CONFIGURED")return json({error:safeError(e)},503);
     return json({error:safeError(e)},401,{"www-authenticate":'Bearer resource_metadata="'+u.origin+'/.well-known/oauth-protected-resource/mcp"'});
   }
   try{
-    await quotaCall(env,"request_admit",principal);
+    await admit(env,"request_admit",principal);
   }catch(e){return json({error:safeError(e)},e.code==="RATE_LIMIT"?429:503,e.code==="RATE_LIMIT"?{"retry-after":"60"}:{});}
   try{
     if(!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??""))return json({error:"UNSUPPORTED_MEDIA_TYPE"},415);
     const body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await boundedBytes(request.body,LIMITS.maxToolInput)));
     if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"INVALID_REQUEST"},400);
-    return await handleMcp(request,env,principal,body);
+    return await mcp(request,env,principal,body);
   }catch(e){return json({error:safeError(e)},400);}
-}};
+}
+export default {fetch(request,env){return handleRequest(request,env);}};
