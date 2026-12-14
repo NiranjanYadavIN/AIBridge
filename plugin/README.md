@@ -27,3 +27,6 @@ Invite-only OIDC authorization-code login with PKCE, nonce, encrypted short-live
 
 ## Billing accounting sandbox
 Test-only order/wallet ledger with integer paise and milli-credits, price snapshots, capture idempotency, atomic spends, credit expiry, tenant isolation, dispute freeze and raw-body HMAC verification. Dedicated local Durable Object; not exported from production entry, no gateway or live payment. See docs/PAYMENT_RELEASE_BOUNDARY.md.
+
+## Browser interaction fixture engine
+Typed fill/select/check/click engine uses server-owned fixed fixture selectors, browser object handles, generation binding, one-use snapshots, max eight steps, preflight validation, same exact document/URL check, visibility/disabled checks, and observed field value verification. No raw CDP or arbitrary JavaScript exposed to MCP. Click is a non-submit preview button only; no external action, login, payments, passwords or submission. CI uses real Chrome and in-memory fixture with intercepted requests, disabled DNS, and local provider adapter. The internal render callback is not exposed in the production tool schema. Live third-party interaction, user confirmation, provider egress and reconciliation gates remain outstanding; do not register a public interaction tool yet.

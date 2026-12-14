@@ -15,7 +15,7 @@ export function cdp(socket){
 }
 // No arbitrary JS, browser navigation, user-controlled headers, cookies or raw CDP exposed.
 // This adapter is intentionally gated off in production; verify guardrails and actual provider cleanup first.
-export async function renderPage(env,p,url,fields,{meter=quotaCall,now=Date.now}={}){
+export async function renderPage(env,p,url,fields,{meter=quotaCall,now=Date.now,afterReady}={}){
   if(env.EXECUTION_ENABLED!=="true"||env.BROWSER_VERIFIED!=="true"||!env.BROWSER)throw new BridgeError("BROWSER_DISABLED","Browser provider is not verified.");
   const approved=authorizePages([url],registry(env.APPROVED_SOURCES_JSON))[0];
   const jobId=crypto.randomUUID(),start=now();let sessionId=null,socket=null,closed=false,result,error;
@@ -42,11 +42,13 @@ export async function renderPage(env,p,url,fields,{meter=quotaCall,now=Date.now}
       data=null;await new Promise(r=>setTimeout(r,200));
     }
     if(!data||data.url!==approved)throw new BridgeError("RENDER_FAILED","Exact approved page was not ready.");
+    // Internal hook for the isolated browser integration harness; never accepted from MCP input.
+    const interaction=afterReady?await afterReady(call,{deadlineAt:start+22000}):undefined;
     const output={};
     for(const f of fields)if(f==="links"){output.links=(Array.isArray(data.links)?data.links:[]).filter(h=>{try{return new URL(exactHttps(h)).origin===new URL(approved).origin;}catch{return false;}});}else if(["title","text","headings"].includes(f))output[f]=data[f];
     if(!Object.values(output).some(x=>x?.length))throw new BridgeError("NO_CONTENT","No requested rendered content.");
     if(new TextEncoder().encode(JSON.stringify(output)).length>12000)throw new BridgeError("OUTPUT_LIMIT","Rendered result too large; select fewer fields.");
-    result={status:"SUCCEEDED",engine:"RENDER",sourceUrl:approved,finalUrl:approved,observedAt:new Date(now()).toISOString(),data:output};
+    result={status:"SUCCEEDED",engine:"RENDER",sourceUrl:approved,finalUrl:approved,observedAt:new Date(now()).toISOString(),data:output,...(interaction?{interaction}:{})};
   }catch(e){error=safeError(e);}
   finally{
     try{socket?.close();}catch{}

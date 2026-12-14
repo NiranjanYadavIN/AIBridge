@@ -59,3 +59,4 @@ jobs:
           export AIBRIDGE_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$AIBRIDGE_CHROME"
           node test/chromium-smoke.mjs
+          node test/chromium-smoke.mjs --interaction
