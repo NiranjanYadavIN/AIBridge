@@ -44,7 +44,7 @@ test("SDK client lists tools and calls real handlers with injected origin and qu
   const server=createServer({EXECUTION_ENABLED:"true",APPROVED_SOURCES_JSON:source},a,{meter:async(_e,op,_p,count)=>{if(op==="reserve")reservations+=count;return {ok:true,remainingReads:49};},read:async u=>{reads++;return {status:"SUCCEEDED",sourceUrl:u,data:{title:"test double"}};}});
   const client=new Client({name:"test",version:"1"});const [ct,st]=InMemoryTransport.createLinkedPair();await server.connect(st);await client.connect(ct);
   try{
-    const tools=await client.listTools();assert.deepEqual(tools.tools.map(t=>t.name).sort(),["fetch_page","read_pages","usage_status"]);
+    const tools=await client.listTools();assert.deepEqual(tools.tools.map(t=>t.name).sort(),["extract_records","fetch_page","read_pages","usage_status"]);
     const denied=await client.callTool({name:"fetch_page",arguments:{url:"https://other-domain.com/",fields:["title"]}});assert.equal(denied.isError,true);assert.equal(reads,0);assert.equal(reservations,0);
     const ok=await client.callTool({name:"fetch_page",arguments:{url,fields:["title"]}});assert.equal(ok.isError,false);assert.equal(reads,1);assert.equal(reservations,1);
   }finally{await client.close();await server.close();}

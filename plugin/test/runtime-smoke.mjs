@@ -10,7 +10,7 @@ assert.equal((await (await get("/quota?p=b")).json()).remainingReads,50);
 const rpc=async(body)=>{const r=await get("/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2025-06-18"},body:JSON.stringify(body)});assert.equal(r.status,200);return r.json();};
 const init=await rpc({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"local-smoke",version:"1"}}});
 assert.equal(init.result.serverInfo.name,"aibridge");
-const list=await rpc({jsonrpc:"2.0",id:2,method:"tools/list"});assert.equal(list.result.tools.length,3);
+const list=await rpc({jsonrpc:"2.0",id:2,method:"tools/list"});assert.equal(list.result.tools.length,4);
 for(const tool of list.result.tools)assert.deepEqual(tool._meta.securitySchemes,[{type:"oauth2",scopes:["aibridge:read"]}]);
 const usage=await rpc({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"usage_status",arguments:{}}});
 assert.equal(usage.result.structuredContent.remainingReads,50);
@@ -47,3 +47,5 @@ assert.equal((await browser("browser_reserve",{jobId:jid2},"a")).status,409);
 const report=await (await get(adminPath,{headers:auth})).json();
 assert.equal(report.usage.browserReservedMs,30000);assert.equal(report.usage.browserHalted,true);assert.equal(report.usage.browserUnresolved,true);assert.equal(report.usage.providerBillPaise,null);
 console.log("PASS: durable browser reservations and uncertain closure halt, reporting without invented billed cost");
+
+const extracted=await (await get("/records")).json();assert.deepEqual(extracted.data.records,[{name:"Fixture widget",sku:"F1",url:"https://owner-domain.com/widget",price:"99.00",currency:"INR"}]);assert.equal(extracted.data.invalidScripts,1);console.log("PASS: real Worker JSON-LD product extraction");

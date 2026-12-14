@@ -20,7 +20,9 @@ export function registry(raw) {
     if (!row || typeof row.authorization!=="string" || !row.authorization.trim() || row.authorization.length>300 || row.ownerControlled!==true) throw new BridgeError("CONFIG_ERROR","Owner-controlled source and authorization evidence required.");
     const url=exactHttps(row.url);
     if(map.has(url)) throw new BridgeError("CONFIG_ERROR","Duplicate source.");
-    map.set(url,{url});
+    const profiles=row.profiles??[];
+    if(!Array.isArray(profiles)||profiles.length>1||profiles.some(p=>p!=="product_jsonld"))throw new BridgeError("CONFIG_ERROR","Invalid source extraction profiles.");
+    map.set(url,{url,profiles});
   }
   return map;
 }

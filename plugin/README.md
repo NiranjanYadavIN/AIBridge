@@ -18,3 +18,6 @@ The same Worker serves /, /support, /privacy and /terms as noindex private-devel
 
 ## Real local Chromium verification
 CI includes a real Chromium CDP session against a fixed in-memory HTML fixture whose JavaScript modifies its DOM. All page requests intercepted; DNS disabled for the browser. The Cloudflare binding is a local test adapter, not provider evidence. No live provider calls or charges. OAuth securitySchemes declared per MCP tool; actual ChatGPT OAuth client compatibility remains unverified. Official reference: https://developers.openai.com/plugins/build/auth .
+
+## Structured extraction
+The extract_records tool supports the fixed product_jsonld profile on owner-controlled sources whose registry entry explicitly includes profiles:["product_jsonld"]. One free read reserved before fetching; no extra request or browser launch. Returns product name, SKU, same-origin canonical URL, first offer price and currency, with null for missing/invalid fields. No inference, price guarantee, arbitrary selectors, or JavaScript. Bounded JSON-LD parsing and result size, no empty success. Local tests and real Worker fixture validate extraction; live catalogue access still requires owner-approved deployment. CI runs Chromium in a separate job so core verification is independent; a failing browser job still blocks release.
