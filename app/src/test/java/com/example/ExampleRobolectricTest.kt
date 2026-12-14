@@ -18,17 +18,17 @@ import org.robolectric.annotation.Config
 class ExampleRobolectricTest {
 
   @Test
-  fun `app name matches AIBridge and version is 3_1_0`() {
+  fun `app name matches AIBridge and version is 3_1_1`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
     assertEquals("AIBridge", appName)
 
     val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    assertEquals("3.1.0", pkgInfo.versionName)
+    assertEquals("3.1.1", pkgInfo.versionName)
     val versionCode =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode
       else @Suppress("DEPRECATION") pkgInfo.versionCode.toLong()
-    assertEquals(4L, versionCode)
+    assertEquals(5L, versionCode)
   }
 
   @Test

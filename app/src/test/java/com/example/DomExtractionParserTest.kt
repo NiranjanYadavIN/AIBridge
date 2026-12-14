@@ -160,4 +160,23 @@ class DomExtractionParserTest {
     )
     assertTrue(noHeading is StructuredDomResult.Invalid)
   }
+
+  @Test
+  fun `public demo reads actual paragraph when h1 is absent without inventing a heading`() {
+    val paragraph = "This domain is for use in documentation examples."
+    fun parse(text: String) = DomExtractionParser.parsePublicDemo(
+      encodeAsEvaluateJavascriptResult(
+        JSONObject().put("title", "Example Domain").put("hasHeading", false)
+          .put("heading", "").put("paragraph", text)
+      )
+    )
+    val result = parse(paragraph)
+    assertTrue(result is StructuredDomResult.Valid)
+    val json = (result as StructuredDomResult.Valid).json
+    assertEquals("", json.getString("heading"))
+    assertEquals(paragraph, json.getString("paragraph"))
+    assertEquals("https://example.com/", json.getString("url"))
+    assertTrue(parse("   ") is StructuredDomResult.Invalid)
+    assertTrue(parse("X".repeat(513)) is StructuredDomResult.Invalid)
+  }
 }

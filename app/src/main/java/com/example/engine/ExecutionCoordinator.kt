@@ -627,7 +627,7 @@ class ExecutionCoordinator(
       CommandAction.FILL_FIXTURE ->
         "Filled input (${res.optString("value").length} chars)"
       CommandAction.OPEN_PUBLIC_DEMO ->
-        "Demo: ${res.optString("title")} / ${res.optString("heading")}"
+        "Demo: ${res.optString("title")} / ${res.optString("heading").ifBlank { res.optString("paragraph") }}"
     }
   }
 

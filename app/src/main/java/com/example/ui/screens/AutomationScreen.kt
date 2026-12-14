@@ -75,7 +75,7 @@ fun AutomationScreen(
       title = { Text("Open read-only public demo?") },
       text = {
         Text(
-          "AIBridge will open a separate, short-lived WebView strictly to https://example.com/ and extract the document title and heading. No writes or third-party resources are allowed."
+          "AIBridge will open a separate, short-lived WebView strictly to https://example.com/ and extract the document title and a heading, or a paragraph if no heading is present. No writes or third-party resources are allowed."
         )
       },
       confirmButton = {

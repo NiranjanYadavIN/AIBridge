@@ -126,10 +126,12 @@ object DomExtractionParser {
     """
     (function () {
         const heading = document.querySelector('h1');
+        const paragraph = document.querySelector('p');
         return JSON.stringify({
             title: document.title || '',
             hasHeading: heading !== null,
-            heading: heading && heading.textContent ? heading.textContent.trim() : ''
+            heading: heading && heading.textContent ? heading.textContent.trim().slice(0, 513) : '',
+            paragraph: paragraph && paragraph.textContent ? paragraph.textContent.trim().slice(0, 513) : ''
         });
     })();
     """.trimIndent()
@@ -298,14 +300,30 @@ object DomExtractionParser {
     if (title.isEmpty() || title.length > MAX_EXTRACTED_TEXT_LENGTH) {
       return StructuredDomResult.Invalid(ErrorCode.INVALID_DOM_VALUE, "Public demo title is missing or oversized.")
     }
-    if (!obj.optBoolean("hasHeading", false) || heading.isEmpty() || heading.length > MAX_EXTRACTED_TEXT_LENGTH) {
-      return StructuredDomResult.Invalid(ErrorCode.DOM_MISSING, "Public demo heading is missing or oversized.")
+    if (heading.length > MAX_EXTRACTED_TEXT_LENGTH) {
+      return StructuredDomResult.Invalid(ErrorCode.INVALID_DOM_VALUE, "Public demo heading exceeds size bound.")
+    }
+    val hasHeading = obj.optBoolean("hasHeading", false)
+    if (hasHeading && heading.isNotEmpty()) {
+      return StructuredDomResult.Valid(
+        JSONObject().put("url", UrlAllowlist.PUBLIC_DEMO_URL).put("title", title).put("heading", heading)
+      )
+    }
+    // The public page may omit h1 in its base HTML. Read a real paragraph
+    // instead, without pretending it was a heading or enabling remote scripts.
+    val paragraph = (obj.opt("paragraph") as? String)?.trim().orEmpty()
+    if (heading.isNotEmpty() || paragraph.isEmpty()) {
+      return StructuredDomResult.Invalid(ErrorCode.DOM_MISSING, "Public demo has no readable heading or paragraph.")
+    }
+    if (paragraph.length > MAX_EXTRACTED_TEXT_LENGTH) {
+      return StructuredDomResult.Invalid(ErrorCode.INVALID_DOM_VALUE, "Public demo paragraph exceeds size bound.")
     }
     return StructuredDomResult.Valid(
       JSONObject()
         .put("url", UrlAllowlist.PUBLIC_DEMO_URL)
         .put("title", title)
-        .put("heading", heading)
+        .put("heading", "")
+        .put("paragraph", paragraph)
     )
   }
 

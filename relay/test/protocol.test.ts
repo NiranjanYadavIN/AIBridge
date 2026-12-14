@@ -89,3 +89,16 @@ test('rejects oversize payload (>16 KiB) and bad RUN_TEST code format', () => {
   );
   assert.equal(badCodeResp.ok, false);
 });
+
+test('public demo accepts bounded paragraph fallback but rejects missing or oversize content', () => {
+  const requestId = 'ec5cf30e-4e74-487f-88ae-a86216f1b124';
+  const validate = (paragraph: string) => validateCommandResponse({
+    protocolVersion: 1, requestId, action: 'OPEN_PUBLIC_DEMO', status: 'SUCCEEDED',
+    startedAt: '2026-12-14T04:00:00Z', finishedAt: '2026-12-14T04:00:01Z', durationMs: 1000,
+    result: { url: 'https://example.com/', title: 'Example Domain', heading: '', paragraph },
+    error: null,
+  }, requestId, 'OPEN_PUBLIC_DEMO');
+  assert.equal(validate('Actual paragraph').ok, true);
+  assert.equal(validate('').ok, false);
+  assert.equal(validate('X'.repeat(513)).ok, false);
+});

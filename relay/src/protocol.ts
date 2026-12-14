@@ -356,6 +356,8 @@ function validateActionResult(action: CommandAction, res: Record<string, unknown
     case 'FILL_FIXTURE':
       return isBoundedStr(res.value, false) && isBoundedStr(res.echo, false);
     case 'OPEN_PUBLIC_DEMO':
-      return res.url === 'https://example.com/' && isBoundedStr(res.title) && isBoundedStr(res.heading);
+      return res.url === 'https://example.com/' && isBoundedStr(res.title) && (
+        isBoundedStr(res.heading) || (res.heading === '' && isBoundedStr(res.paragraph))
+      );
   }
 }
