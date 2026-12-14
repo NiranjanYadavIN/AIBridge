@@ -1,6 +1,6 @@
 # Private beta deployment gates
 
-Current state: local Worker tests passed at c7b2cc80. No hosted service or external authorization provider configured.
+Current state: local source, Worker, browser fixture and security tests have passed in prior CI. Verify the latest commit before deploying. No hosted service or external authorization provider configured.
 
 ## 1. Production bundle
 Run npm ci, npm run check and npm test in plugin/. CI also exercises the local Worker and Durable Object. The production Wrangler dry run validates bundling without publishing. Never deploy wrangler.test.jsonc.
@@ -18,3 +18,6 @@ Register one owner-controlled HTTPS page with documented authorization. Verify D
 Do not enable the browser until provider API, all egress, session closure, wall time and actual billing are verified. Do not reset unresolved reservations. Interaction engine, user sign-in UX, final privacy/terms and support, deletion, operator MFA, abuse controls, actual provider reconciliation and paid credits/payment are still outstanding. No public submission or charging without owner approval.
 
 Rollback: disable execution; preserve usage and reservations. Disable admin access. Revert deployment only if authorized. Never clear unresolved browser reservations as a substitute for provider confirmation.
+
+## Production preflight
+Run `node src/preflight.mjs` from plugin/. The checked-in configuration must remain inert. Use a separately reviewed deployment configuration for an owner-approved hosted pilot; do not commit live secrets or enable paid services. `inspectPilotEnv` only validates config shape and source registry; it cannot prove DNS safety, provider billing, real authentication or ChatGPT compatibility. Site sign-in and server-side session revocation are implemented locally; browser interactions remain fixture-only; billing remains sandbox-only.

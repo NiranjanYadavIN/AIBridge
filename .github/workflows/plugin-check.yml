@@ -21,6 +21,8 @@ jobs:
           cache-dependency-path: plugin/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
+      - name: Inert production configuration gate
+        run: node src/preflight.mjs
       - run: npm test
       - name: Local Workers runtime integration (no deployment)
         env:
