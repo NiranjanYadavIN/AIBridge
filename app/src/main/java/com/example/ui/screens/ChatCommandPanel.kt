@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.example.protocol.CommandValidator
 
 private val chatInstructions = """
 You are generating a command for AIBridge Personal, not executing it. Return exactly one JSON object, no Markdown or explanation, using protocolVersion 1, a fresh UUID requestId, action and args. Supported actions:
@@ -38,6 +37,9 @@ fun ChatCommandPanel(
   busy: Boolean,
   result: String?,
   error: String?,
+  draft: String,
+  onDraftChange: (String) -> Unit,
+  onImport: (String?) -> Unit,
   onExecute: (String) -> Unit,
   onStop: () -> Unit,
   onClear: () -> Unit,
@@ -45,7 +47,6 @@ fun ChatCommandPanel(
 ) {
   val context = LocalContext.current
   val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-  var draft by remember { mutableStateOf("") }
   var notice by remember { mutableStateOf("") }
   fun copy(label: String, value: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
@@ -53,11 +54,27 @@ fun ChatCommandPanel(
   }
   Column(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text("Use with ChatGPT", style = MaterialTheme.typography.titleLarge)
-    Text("Copy the instructions to your chat, ask for a command, paste its JSON here and approve. AIBridge runs it on this phone. This is a manual exchange, not a live connection.", style = MaterialTheme.typography.bodyMedium)
+    Text("Share a JSON command to AIBridge or copy it and tap Import. Review before running. No live connection.", style = MaterialTheme.typography.bodyMedium)
     OutlinedButton(onClick = { copy("AIBridge instructions", chatInstructions) }, modifier = Modifier.fillMaxWidth()) { Text("Copy ChatGPT instructions") }
+    OutlinedButton(onClick = {
+      val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, chatInstructions) }
+      context.startActivity(Intent.createChooser(intent, "Share ChatGPT instructions"))
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Share ChatGPT instructions") }
+    OutlinedButton(
+      onClick = {
+        notice = ""
+        val text = runCatching {
+          val clip = clipboard.primaryClip
+          if (clip != null && clip.itemCount == 1) clip.getItemAt(0).text?.toString() else null
+        }.getOrNull()
+        onImport(text)
+      },
+      enabled = !busy,
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("chat_import_clipboard"),
+    ) { Text("Import copied command") }
     OutlinedTextField(
       value = draft,
-      onValueChange = { if (it.length <= CommandValidator.MAX_JSON_BYTES) draft = it },
+      onValueChange = onDraftChange,
       label = { Text("Command JSON") },
       enabled = !busy,
       minLines = 3,

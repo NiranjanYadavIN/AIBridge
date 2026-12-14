@@ -64,10 +64,10 @@ jobs:
           apk=app/build/outputs/apk/connected/debug/app-connected-debug.apk
           test -s "$apk"
           mkdir -p output
-          cp "$apk" output/AIBridge-Personal-v3.1.1-debug.apk
+          cp "$apk" output/AIBridge-Personal-v3.1.2-debug.apk
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt" dump badging "$apk" | tee output/APK-badging.txt
-          grep -q "name='com.revamine.revabrowser.poc' versionCode='5' versionName='3.1.1'" output/APK-badging.txt
+          grep -q "name='com.revamine.revabrowser.poc' versionCode='6' versionName='3.1.2'" output/APK-badging.txt
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/APK-signature.txt
           unzip -l "$apk" | grep 'assets/test.html'
           unzip -l "$apk" | grep 'assets/automation_fixture.html'

@@ -93,6 +93,47 @@ class RevaBrowserViewModel(
   private val _chatError = MutableStateFlow<String?>(null)
   val chatError: StateFlow<String?> = _chatError.asStateFlow()
   private var chatRequestId: String? = null
+  private val _chatDraft = MutableStateFlow("")
+  val chatDraft: StateFlow<String> = _chatDraft.asStateFlow()
+
+  fun updateChatDraft(raw: String) {
+    if (isChatImportBusy()) return
+    if (raw.length <= CommandValidator.MAX_JSON_BYTES &&
+      raw.toByteArray(Charsets.UTF_8).size <= CommandValidator.MAX_JSON_BYTES) {
+      _chatDraft.value = raw
+      _chatError.value = null
+    } else {
+      _chatError.value = "Command exceeds 16 KiB."
+    }
+  }
+
+  private fun isChatImportBusy(): Boolean =
+    _isActionBusy.value || coordinatorPhase.value != CoordinatorPhase.IDLE
+
+  fun importChatDraft(raw: String?) {
+    if (isChatImportBusy()) {
+      _chatError.value = "Finish or stop the current command before importing."
+      return
+    }
+    selectTab(RevaTab.AUTOMATION)
+    // Only stage validated JSON; never execute or approve from share/clipboard.
+    if (raw == null || raw.length > CommandValidator.MAX_JSON_BYTES) {
+      _chatDraft.value = ""
+      _chatError.value = "Share or copy one JSON command, up to 16 KiB."
+      return
+    }
+    val validated = CommandValidator.validateJson(raw, CommandSource.CHAT_IMPORT, "Untrusted text import")
+    when (validated) {
+      is CommandValidationResult.Valid -> {
+        _chatDraft.value = raw
+        _chatError.value = null
+      }
+      is CommandValidationResult.Invalid -> {
+        _chatDraft.value = ""
+        _chatError.value = "${validated.code.wireName}: ${validated.message}"
+      }
+    }
+  }
 
   private val _isActionBusy = MutableStateFlow(false)
   val isActionBusy: StateFlow<Boolean> = _isActionBusy.asStateFlow()
@@ -421,7 +462,7 @@ class RevaBrowserViewModel(
       _executionState.value is ExecutionState.Running || _executionState.value is ExecutionState.Loading) return
     _chatResult.value = null
     _chatError.value = null
-    val validated = CommandValidator.validateJson(raw, CommandSource.CHAT_IMPORT, "User-pasted command (not a live AI connection)")
+    val validated = CommandValidator.validateJson(raw, CommandSource.CHAT_IMPORT, "User-reviewed text command (not a live AI connection)")
     if (validated is CommandValidationResult.Invalid) {
       _chatError.value = "${validated.code.wireName}: ${validated.message}"
       return

@@ -125,6 +125,7 @@ fun RevaBrowserScreen(
   val phase by viewModel.coordinatorPhase.collectAsStateWithLifecycle()
   val chatResult by viewModel.chatResult.collectAsStateWithLifecycle()
   val chatError by viewModel.chatError.collectAsStateWithLifecycle()
+  val chatDraft by viewModel.chatDraft.collectAsStateWithLifecycle()
   val engineBusy = isActionBusy || phase != com.example.engine.CoordinatorPhase.IDLE || executionState is ExecutionState.Running || executionState is ExecutionState.Loading
   val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
   val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
@@ -341,6 +342,9 @@ fun RevaBrowserScreen(
                   busy = engineBusy,
                   result = chatResult,
                   error = chatError,
+                  draft = chatDraft,
+                  onDraftChange = viewModel::updateChatDraft,
+                  onImport = viewModel::importChatDraft,
                   onExecute = viewModel::executeChatCommand,
                   onStop = viewModel::stopChatCommand,
                   onClear = viewModel::clearChatResult,

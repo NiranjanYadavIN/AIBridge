@@ -108,7 +108,7 @@ class RevaBrowserScreenTest {
 
     composeTestRule.onNodeWithTag("nav_tab_settings").performClick()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("3.1.1 (code 5)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("3.1.2 (code 6)").performScrollTo().assertIsDisplayed()
   }
 
   @Test

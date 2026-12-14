@@ -184,4 +184,22 @@ class RevaBrowserViewModelTest {
     vm.onPageLoadFinished(UrlAllowlist.APPROVED_TEST_URL)
     assertEquals(ExecutionState.Ready, vm.executionState.value)
   }
+
+  @Test
+  fun `shared command stages a draft without executing and invalid import clears it`() = runTest {
+    val vm = RevaBrowserViewModel()
+    val raw = """{"protocolVersion":1,"requestId":"8a2f7c91-4d63-4b85-a129-6e3c70f842d1","action":"RUN_TEST","args":{}}"""
+    vm.importChatDraft(raw)
+    assertEquals(RevaTab.AUTOMATION, vm.currentTab.value)
+    assertEquals(raw, vm.chatDraft.value)
+    assertEquals(null, vm.chatResult.value)
+    assertEquals(null, vm.pendingApproval.value)
+    assertEquals(false, vm.isActionBusy.value)
+    vm.importChatDraft(raw + " trailing")
+    assertEquals("", vm.chatDraft.value)
+    assertTrue(vm.chatError.value != null)
+    vm.importChatDraft("X".repeat(16385))
+    assertEquals("", vm.chatDraft.value)
+    assertTrue(vm.chatError.value != null)
+  }
 }
