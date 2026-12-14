@@ -16,9 +16,14 @@ export async function authenticate(request,env){
   if(!match)throw new BridgeError("UNAUTHORIZED","Valid OAuth access token required.");
   try{
     if(cached?.url!==c.jwks)cached={url:c.jwks,set:createRemoteJWKSet(new URL(c.jwks),{timeoutDuration:3000})};
-    const {payload}=await jwtVerify(match[1],cached.set,{issuer:c.issuer,audience:c.audience,algorithms:["RS256","ES256"],requiredClaims:["exp","sub","iat"],maxTokenAge:"1h"});
-    if(typeof payload.sub!=="string"||!c.invites.includes(payload.sub)||typeof payload.scope!=="string"||!payload.scope.split(/\s+/).includes(c.scope))throw Error("denied");
-    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c.issuer+"\0"+payload.sub));
-    return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    return await verifyInvitedToken(match[1],cached.set,c);
   }catch{throw new BridgeError("UNAUTHORIZED","Token invalid or subject not invited.");}
+}
+
+// Pure cryptographic verifier. The HTTP handler always supplies the configured remote JWKS.
+export async function verifyInvitedToken(token,keys,c){
+  const {payload}=await jwtVerify(token,keys,{issuer:c.issuer,audience:c.audience,algorithms:["RS256","ES256"],requiredClaims:["exp","sub","iat"],maxTokenAge:"1h"});
+  if(typeof payload.sub!=="string"||!c.invites.includes(payload.sub)||typeof payload.scope!=="string"||!payload.scope.split(/\s+/).includes(c.scope))throw Error("denied");
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c.issuer+"\0"+payload.sub));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
 }
