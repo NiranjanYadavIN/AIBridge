@@ -13,6 +13,7 @@ export default {async fetch(request,env){
     const html="<title>Owner fixture</title>"+Array.from({length:21},(_,i)=>"<h2>Heading "+(i+1)+"</h2>").join("")+"<p>Actual static text.</p><a href='/other'>Other</a>";
     return Response.json(await extractHtml(new TextEncoder().encode(html),"https://owner-domain.com/page",["title","headings","text","links"]));
   }
+  if(path==="/browser-meter"){const input=await request.json();try{return Response.json(await quotaCall(env,input.op,input.p==="b"?b:a,undefined,input.extra));}catch(e){return Response.json({code:e.code},{status:409});}}
   if(path==="/quota"){
     const p=new URL(request.url).searchParams.get("p")==="b"?b:a;
     try{return Response.json(await quotaCall(env,request.method==="POST"?"reserve":"status",p,1));}catch(e){return Response.json({code:e.code},{status:409});}

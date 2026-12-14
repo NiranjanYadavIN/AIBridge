@@ -32,3 +32,17 @@ assert.equal((await get("/quota?p=b",{method:"POST"})).status,409);
 const saved=await (await get(adminPath,{headers:auth})).json();assert.equal(saved.audit.length,2);assert.equal(saved.config.settings.launchDraft.welcomeBrowserSeconds,300);
 assert.equal((await get("/admin")).status,200);assert.equal((await get("/admin/app.js")).status,200);
 console.log("PASS: authenticated admin configuration, stale version rejection, live quota updates, hard cap, kill switch, audit");
+
+assert.equal(saved.usage.readAttempts,50);assert.equal(saved.usage.providerBillPaise,null);
+const cfg=structuredClone(saved.config.settings);cfg.beta.browserEnabled=true;
+assert.equal((await put(2,cfg)).status,200);
+const browser=(op,extra,p="b")=>get("/browser-meter",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({op,p,extra})});
+const jid="77777777-7777-4777-8777-777777777777",jid2="88888888-8888-4888-8888-888888888888";
+assert.equal((await browser("browser_reserve",{jobId:jid})).status,200);
+assert.equal((await browser("browser_reserve",{jobId:jid2},"a")).status,409);
+assert.equal((await browser("browser_attach",{jobId:jid,sessionId:"test-session"})).status,200);
+assert.equal((await browser("browser_finish",{jobId:jid,closed:false,elapsedMs:1000})).status,200);
+assert.equal((await browser("browser_reserve",{jobId:jid2},"a")).status,409);
+const report=await (await get(adminPath,{headers:auth})).json();
+assert.equal(report.usage.browserReservedMs,30000);assert.equal(report.usage.browserHalted,true);assert.equal(report.usage.browserUnresolved,true);assert.equal(report.usage.providerBillPaise,null);
+console.log("PASS: durable browser reservations and uncertain closure halt, reporting without invented billed cost");

@@ -28,11 +28,17 @@ export class QuotaLedger {
         if(this.env.ADMIN_ENABLED!=="true")throw new BridgeError("ADMIN_DISABLED","Admin access disabled.");
         const result=await this.ctx.storage.transaction(async txn=>{
           const current=await txn.get("settings");
-          if(op==="admin_get")return {config:readSettings(current),audit:(await txn.get("settingsAudit"))??[]};
+          const report=async()=>{
+            const day=utcDay(),daily=await txn.get("daily"),browser=await txn.get("browser");
+            return {day,readAttempts:daily?.day===day?daily.total:0,activeReaders:daily?.day===day?Object.keys(daily.users).length:0,
+              browserReservedMs:browser?.daily?.day===day?browser.daily.total:0,browserUnresolved:!!browser?.active,browserHalted:!!browser?.halted,
+              providerBilledMs:null,providerBillPaise:null,providerBillingVerified:false};
+          };
+          if(op==="admin_get")return {config:readSettings(current),audit:(await txn.get("settingsAudit"))??[],usage:await report()};
           const next=updateSettings(current,expectedVersion,settings);
           const audit=[{version:next.version,at:next.updatedAt,before:readSettings(current).settings,after:next.settings},...((await txn.get("settingsAudit"))??[])].slice(0,20);
           await txn.put("settings",next);await txn.put("settingsAudit",audit);
-          return {config:next,audit};
+          return {config:next,audit,usage:await report()};
         });
         return Response.json({ok:true,...result});
       }

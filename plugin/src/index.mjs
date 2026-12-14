@@ -1,3 +1,4 @@
+import {siteResponse} from "./site.mjs";
 import {handleAdmin} from "./admin.mjs";
 import {authenticate,resourceMetadata} from "./auth.mjs";
 import {boundedBytes} from "./lite.mjs";
@@ -9,6 +10,7 @@ const json=(v,status=200,extra={})=>Response.json(v,{status,headers:{...headers,
 export default {async fetch(request,env){
   const u=new URL(request.url);
   if(u.pathname==="/admin"||u.pathname.startsWith("/admin/"))return handleAdmin(request,env);
+  if(request.method==="GET"){const page=siteResponse(u.pathname);if(page)return page;}
   if(u.pathname==="/health"&&request.method==="GET")return json({service:"aibridge",version:"0.1.0",mode:"private-development",browserEnabled:false,executionEnabled:env.EXECUTION_ENABLED==="true"});
   if(u.pathname==="/.well-known/oauth-protected-resource/mcp"&&request.method==="GET"){
     try{return json(resourceMetadata(env));}catch(e){return json({error:safeError(e)},503);}
