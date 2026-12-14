@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://revabridge.local/protocol/command-request.v1.schema.json",
+  "title": "RevaBridge Command Request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "requestId", "action", "args"],
+  "properties": {
+    "protocolVersion": { "const": 1 },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "RUN_TEST",
+        "OPEN_FIXTURE",
+        "READ_FIXTURE",
+        "CLICK_FIXTURE",
+        "FILL_FIXTURE",
+        "OPEN_PUBLIC_DEMO"
+      ]
+    },
+    "args": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "action": { "const": "RUN_TEST" } } },
+      "then": {
+        "properties": {
+          "args": { "type": "object", "additionalProperties": false }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "OPEN_FIXTURE" } } },
+      "then": {
+        "properties": {
+          "args": { "type": "object", "additionalProperties": false }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "READ_FIXTURE" } } },
+      "then": {
+        "properties": {
+          "args": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field"],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": ["heading", "message", "counter", "input"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "CLICK_FIXTURE" } } },
+      "then": {
+        "properties": {
+          "args": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target"],
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": ["increment", "reset"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "FILL_FIXTURE" } } },
+      "then": {
+        "properties": {
+          "args": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F]*$"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "OPEN_PUBLIC_DEMO" } } },
+      "then": {
+        "properties": {
+          "args": { "type": "object", "additionalProperties": false }
+        }
+      }
+    }
+  ]
+}

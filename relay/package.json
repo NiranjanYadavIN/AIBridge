@@ -1,0 +1,31 @@
+{
+  "name": "revabridge-relay",
+  "version": "2.0.0",
+  "description": "Authenticated relay, CLI controller, OpenAI tool-calling test, and MCP adapter for RevaBridge V2",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "cli": "node dist/cli.js",
+    "ai-test": "node dist/scripts/ai-test.js",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "better-sqlite3": "13.2.0",
+    "express": "5.3.0",
+    "jose": "6.3.1",
+    "openai": "7.74.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "7.6.13",
+    "@types/express": "5.0.6",
+    "@types/node": "22.15.3",
+    "typescript": "5.8.3"
+  }
+}

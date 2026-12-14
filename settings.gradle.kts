@@ -22,6 +22,7 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "RevaBrowser PoC"
+rootProject.name = "RevaBridge"
 
 include(":app")
+include(":controller")

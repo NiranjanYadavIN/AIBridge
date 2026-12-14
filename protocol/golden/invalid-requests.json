@@ -1,0 +1,93 @@
+[
+  {
+    "name": "unknown_top_level_field",
+    "expectedErrorCode": "INVALID_REQUEST",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "RUN_TEST",
+      "args": {},
+      "extra": true
+    }
+  },
+  {
+    "name": "wrong_protocol_version",
+    "expectedErrorCode": "INVALID_REQUEST",
+    "payload": {
+      "protocolVersion": 2,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "RUN_TEST",
+      "args": {}
+    }
+  },
+  {
+    "name": "invalid_uuid",
+    "expectedErrorCode": "INVALID_REQUEST",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "not-a-uuid",
+      "action": "RUN_TEST",
+      "args": {}
+    }
+  },
+  {
+    "name": "unsupported_action_execute_js",
+    "expectedErrorCode": "UNSUPPORTED_ACTION",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "EXECUTE_JAVASCRIPT",
+      "args": { "script": "alert(1)" }
+    }
+  },
+  {
+    "name": "unexpected_args_on_run_test",
+    "expectedErrorCode": "INVALID_REQUEST",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "RUN_TEST",
+      "args": { "url": "https://evil.example" }
+    }
+  },
+  {
+    "name": "unknown_read_field",
+    "expectedErrorCode": "FORBIDDEN_TARGET",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "22222222-3333-4444-8555-666666666666",
+      "action": "READ_FIXTURE",
+      "args": { "field": "document.cookie" }
+    }
+  },
+  {
+    "name": "unknown_click_target",
+    "expectedErrorCode": "FORBIDDEN_TARGET",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "33333333-4444-4555-8666-777777777777",
+      "action": "CLICK_FIXTURE",
+      "args": { "target": "submit" }
+    }
+  },
+  {
+    "name": "fill_control_characters",
+    "expectedErrorCode": "INVALID_REQUEST",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "44444444-5555-4666-8777-888888888888",
+      "action": "FILL_FIXTURE",
+      "args": { "text": "line1\nline2" }
+    }
+  },
+  {
+    "name": "fill_exceeds_120_chars",
+    "expectedErrorCode": "INVALID_REQUEST",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "44444444-5555-4666-8777-888888888888",
+      "action": "FILL_FIXTURE",
+      "args": { "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+    }
+  }
+]

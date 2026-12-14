@@ -1,6 +1,6 @@
 {
-  "name": "RevaBrowser PoC",
-  "description": "Offline proof-of-concept Android app demonstrating bundled local HTML loading, JavaScript execution, and live DOM extraction from an isolated WebView into native Jetpack Compose.",
+  "name": "RevaBridge",
+  "description": "User-controlled Android web execution companion with isolated local WebView diagnostics, bounded fixture automation, signature-protected local controller, and opt-in authenticated relay/MCP transport.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

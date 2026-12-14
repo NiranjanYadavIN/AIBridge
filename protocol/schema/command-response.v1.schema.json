@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://revabridge.local/protocol/command-response.v1.schema.json",
+  "title": "RevaBridge Command Response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocolVersion",
+    "requestId",
+    "action",
+    "status",
+    "startedAt",
+    "finishedAt",
+    "durationMs",
+    "result",
+    "error"
+  ],
+  "properties": {
+    "protocolVersion": { "const": 1 },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "RUN_TEST",
+        "OPEN_FIXTURE",
+        "READ_FIXTURE",
+        "CLICK_FIXTURE",
+        "FILL_FIXTURE",
+        "OPEN_PUBLIC_DEMO"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED", "DENIED"]
+    },
+    "startedAt": { "type": "string", "minLength": 20, "maxLength": 40 },
+    "finishedAt": { "type": "string", "minLength": 20, "maxLength": 40 },
+    "durationMs": { "type": "integer", "minimum": 0 },
+    "result": {
+      "type": ["object", "null"]
+    },
+    "error": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_REQUEST",
+            "UNSUPPORTED_ACTION",
+            "FORBIDDEN_TARGET",
+            "UNAUTHORIZED",
+            "BUSY",
+            "NOT_READY",
+            "NOT_FOREGROUND",
+            "USER_DENIED",
+            "TIMEOUT",
+            "CANCELLED",
+            "PAGE_LOAD_FAILED",
+            "BLOCKED_NAVIGATION",
+            "DOM_MISSING",
+            "INVALID_DOM_VALUE",
+            "JS_FAILED",
+            "RENDERER_GONE",
+            "NETWORK_UNAVAILABLE",
+            "DEVICE_OFFLINE",
+            "SESSION_REVOKED",
+            "EXPIRED",
+            "CONFLICT",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 512 }
+      }
+    }
+  }
+}

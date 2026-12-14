@@ -9,35 +9,39 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 
 /**
- * Hardened WebViewClient enforcing the local-only allowlist and reporting page load,
- * navigation-block, and renderer events back to the controller.
+ * Hardened WebViewClient enforcing the local-only allowlist via WebViewAssetLoader
+ * with fail-closed 403 responses for any unmatched paths or external origins.
  */
 class RevaWebViewClient(
-  private val onPageLoadStarted: (url: String?) -> Unit,
+  private val assetLoader: WebViewAssetLoader? = null,
+  private val isAllowedNavigationUrl: (String?) -> Boolean = UrlAllowlist::isAllowedNavigation,
+  private val isAllowedResourceUrl: (String?) -> Boolean = UrlAllowlist::isAllowedResource,
+  private val onPageLoadStarted: (view: WebView?, url: String?) -> Unit,
   private val onPageLoadFinished: (view: WebView?, url: String?) -> Unit,
-  private val onMainFrameLoadError: (description: String) -> Unit,
-  private val onBlockedNavigation: (blockedUrl: String?) -> Unit,
-  private val onRendererFailure: () -> Unit,
+  private val onMainFrameLoadError: (view: WebView?, description: String) -> Unit,
+  private val onBlockedNavigation: (view: WebView?, blockedUrl: String?) -> Unit,
+  private val onRendererFailure: (view: WebView?) -> Unit,
 ) : WebViewClient() {
 
   override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
     val targetUrl = request?.url?.toString()
-    if (UrlAllowlist.isAllowedNavigation(targetUrl)) {
+    if (request?.isForMainFrame != false && isAllowedNavigationUrl(targetUrl)) {
       return false
     }
-    onBlockedNavigation(targetUrl)
+    onBlockedNavigation(view, targetUrl)
     return true
   }
 
   @Deprecated("Deprecated in Java")
   override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-    if (UrlAllowlist.isAllowedNavigation(url)) {
+    if (isAllowedNavigationUrl(url)) {
       return false
     }
-    onBlockedNavigation(url)
+    onBlockedNavigation(view, url)
     return true
   }
 
@@ -45,38 +49,35 @@ class RevaWebViewClient(
     view: WebView?,
     request: WebResourceRequest?,
   ): WebResourceResponse? {
-    val targetUrl = request?.url?.toString()
-    if (UrlAllowlist.isAllowedResource(targetUrl)) {
-      return null
+    val uri = request?.url
+    val targetUrl = uri?.toString()
+    if (uri != null && isAllowedResourceUrl(targetUrl)) {
+      val intercepted = assetLoader?.shouldInterceptRequest(uri)
+      if (intercepted != null) {
+        return intercepted
+      }
     }
-    return WebResourceResponse(
-      "text/plain",
-      "utf-8",
-      403,
-      "Forbidden",
-      emptyMap(),
-      ByteArrayInputStream(ByteArray(0)),
-    )
+    return forbiddenResponse()
   }
 
   override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
     super.onPageStarted(view, url, favicon)
-    if (!UrlAllowlist.isAllowedNavigation(url)) {
+    if (!isAllowedNavigationUrl(url)) {
       view?.stopLoading()
-      onBlockedNavigation(url)
+      onBlockedNavigation(view, url)
       return
     }
-    onPageLoadStarted(url)
+    onPageLoadStarted(view, url)
   }
 
   override fun onPageFinished(view: WebView?, url: String?) {
     super.onPageFinished(view, url)
     val currentViewUrl = view?.url
     if (
-      !UrlAllowlist.isAllowedNavigation(url) ||
-        (currentViewUrl != null && !UrlAllowlist.isAllowedNavigation(currentViewUrl))
+      !isAllowedNavigationUrl(url) ||
+        (currentViewUrl != null && !isAllowedNavigationUrl(currentViewUrl))
     ) {
-      onBlockedNavigation(url ?: currentViewUrl)
+      onBlockedNavigation(view, url ?: currentViewUrl)
       return
     }
     onPageLoadFinished(view, url)
@@ -90,8 +91,8 @@ class RevaWebViewClient(
     super.onReceivedError(view, request, error)
     if (request?.isForMainFrame == true) {
       val detail = error?.description?.toString()?.takeIf { it.isNotBlank() }
-        ?: "Failed to load local test page."
-      onMainFrameLoadError(detail)
+        ?: "Failed to load local asset."
+      onMainFrameLoadError(view, detail)
     }
   }
 
@@ -102,7 +103,7 @@ class RevaWebViewClient(
   ) {
     super.onReceivedHttpError(view, request, errorResponse)
     if (request?.isForMainFrame == true) {
-      onMainFrameLoadError("Unexpected HTTP error loading local asset.")
+      onMainFrameLoadError(view, "Unexpected HTTP error loading local asset.")
     }
   }
 
@@ -112,14 +113,24 @@ class RevaWebViewClient(
     error: SslError?,
   ) {
     handler?.cancel()
-    onMainFrameLoadError("SSL/TLS connection is not permitted.")
+    onMainFrameLoadError(view, "SSL/TLS connection is not permitted for local view.")
   }
 
   override fun onRenderProcessGone(
     view: WebView?,
     detail: RenderProcessGoneDetail?,
   ): Boolean {
-    onRendererFailure()
+    onRendererFailure(view)
     return true
   }
+
+  private fun forbiddenResponse(): WebResourceResponse =
+    WebResourceResponse(
+      "text/plain",
+      "utf-8",
+      403,
+      "Forbidden",
+      emptyMap(),
+      ByteArrayInputStream(ByteArray(0)),
+    )
 }

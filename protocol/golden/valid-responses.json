@@ -1,0 +1,36 @@
+[
+  {
+    "name": "run_test_success",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "RUN_TEST",
+      "status": "SUCCEEDED",
+      "startedAt": "2026-12-14T04:00:00Z",
+      "finishedAt": "2026-12-14T04:00:01Z",
+      "durationMs": 1000,
+      "result": {
+        "title": "RevaBrowser Test",
+        "code": "0Z6TGVX9"
+      },
+      "error": null
+    }
+  },
+  {
+    "name": "timeout_failure",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "RUN_TEST",
+      "status": "FAILED",
+      "startedAt": "2026-12-14T04:00:00Z",
+      "finishedAt": "2026-12-14T04:00:10Z",
+      "durationMs": 10000,
+      "result": null,
+      "error": {
+        "code": "TIMEOUT",
+        "message": "The page did not finish in time."
+      }
+    }
+  }
+]

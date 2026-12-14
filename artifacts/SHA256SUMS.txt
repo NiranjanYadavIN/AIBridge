@@ -1,0 +1,4 @@
+8cbcf1e47132a2f86106e3996b2ea5db88629703d5481e82a485a8a611030cab  RevaBridge-v2.0.0-connected-debug.apk
+02a8478efe475439480e6765c6182a7513a2649c24cc4765e3b6e5ad8b9de81c  RevaBridge-v2.0.0-offline-debug.apk
+85f01347f9f25a3220822c5043c124bcd21c6531239a60b3f9a94fc47c7c4f97  RevaBridge-Controller-v2.0.0-debug.apk
+1a6f5db1b556881b8c1efe5b98c2aa340bf91e86ad386cd8b68eb94691e7e9ec  RevaBridge-v2.0.0-complete-source.zip

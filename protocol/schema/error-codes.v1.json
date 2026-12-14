@@ -1,0 +1,30 @@
+{
+  "protocolVersion": 1,
+  "maxPayloadBytes": 16384,
+  "maxFillTextCodePoints": 120,
+  "maxExtractedTextLength": 512,
+  "errorCodes": [
+    "INVALID_REQUEST",
+    "UNSUPPORTED_ACTION",
+    "FORBIDDEN_TARGET",
+    "UNAUTHORIZED",
+    "BUSY",
+    "NOT_READY",
+    "NOT_FOREGROUND",
+    "USER_DENIED",
+    "TIMEOUT",
+    "CANCELLED",
+    "PAGE_LOAD_FAILED",
+    "BLOCKED_NAVIGATION",
+    "DOM_MISSING",
+    "INVALID_DOM_VALUE",
+    "JS_FAILED",
+    "RENDERER_GONE",
+    "NETWORK_UNAVAILABLE",
+    "DEVICE_OFFLINE",
+    "SESSION_REVOKED",
+    "EXPIRED",
+    "CONFLICT",
+    "INTERNAL_ERROR"
+  ]
+}

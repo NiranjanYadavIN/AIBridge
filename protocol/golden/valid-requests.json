@@ -1,0 +1,56 @@
+[
+  {
+    "name": "run_test",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "ec5cf30e-4e74-487f-88ae-a86216f1b124",
+      "action": "RUN_TEST",
+      "args": {}
+    }
+  },
+  {
+    "name": "open_fixture",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "1a2b3c4d-5e6f-4789-9abc-def012345678",
+      "action": "OPEN_FIXTURE",
+      "args": {}
+    }
+  },
+  {
+    "name": "read_fixture_counter",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "22222222-3333-4444-8555-666666666666",
+      "action": "READ_FIXTURE",
+      "args": { "field": "counter" }
+    }
+  },
+  {
+    "name": "click_fixture_increment",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "33333333-4444-4555-8666-777777777777",
+      "action": "CLICK_FIXTURE",
+      "args": { "target": "increment" }
+    }
+  },
+  {
+    "name": "fill_fixture_sample",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "44444444-5555-4666-8777-888888888888",
+      "action": "FILL_FIXTURE",
+      "args": { "text": "Hello \"RevaBridge\" <script>alert(1)</script>" }
+    }
+  },
+  {
+    "name": "open_public_demo",
+    "payload": {
+      "protocolVersion": 1,
+      "requestId": "55555555-6666-4777-8888-999999999999",
+      "action": "OPEN_PUBLIC_DEMO",
+      "args": {}
+    }
+  }
+]

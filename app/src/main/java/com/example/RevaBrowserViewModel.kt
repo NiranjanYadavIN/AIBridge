@@ -1,56 +1,200 @@
 package com.example
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.browser.DomExtractionParseResult
 import com.example.browser.DomExtractionParser
 import com.example.browser.ExecutionState
 import com.example.browser.UrlAllowlist
+import com.example.engine.ActivityEntry
+import com.example.engine.AutomationResultSnapshot
+import com.example.engine.CoordinatorPhase
+import com.example.engine.LocalPageTarget
+import com.example.engine.LocalWebViewBridge
+import com.example.engine.PendingApproval
+import com.example.engine.RevaBridgeRuntime
+import com.example.engine.SessionSnapshot
+import com.example.protocol.CommandAction
+import com.example.protocol.CommandArgs
+import com.example.protocol.CommandRequest
+import com.example.protocol.CommandSource
+import com.example.protocol.CommandStatus
+import com.example.protocol.CommandValidationResult
+import com.example.protocol.CommandValidator
+import com.example.protocol.ErrorCode
+import com.example.protocol.FixtureField
+import com.example.protocol.FixtureTarget
+import com.example.transport.ConnectionStatus
+import com.example.transport.ConnectionUiState
+import com.example.ui.theme.ThemePreference
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+enum class RevaTab(val route: String) {
+  HOME("home"),
+  AUTOMATION("automation"),
+  CONNECTION("connection"),
+  ACTIVITY("activity"),
+  SETTINGS("settings"),
+}
 
 /**
  * Coordinates the isolated WebView load/test lifecycle, stale-callback isolation,
- * bounded execution timeouts, and native Compose UI state.
+ * bounded execution timeouts, shared CommandEngine delegation, and native Compose UI state.
  */
 class RevaBrowserViewModel(
   private val executionTimeoutMs: Long = DEFAULT_TIMEOUT_MS,
+  private val runtime: RevaBridgeRuntime? = null,
 ) : ViewModel() {
 
   private enum class LoadMode {
     NONE,
     INITIAL_LOAD,
+    SILENT_RELOAD,
     TEST_RUN,
+    ENGINE_MANAGED,
   }
+
+  private val bridgeInstanceCounter = AtomicLong(1L)
 
   private val _executionState = MutableStateFlow<ExecutionState>(ExecutionState.Loading)
   val executionState: StateFlow<ExecutionState> = _executionState.asStateFlow()
 
+  private val _currentTab = MutableStateFlow(RevaTab.HOME)
+  val currentTab: StateFlow<RevaTab> = _currentTab.asStateFlow()
+
+  private val _themePreference = MutableStateFlow(ThemePreference.LIGHT)
+  val themePreference: StateFlow<ThemePreference> = _themePreference.asStateFlow()
+
+  private val _localTarget = MutableStateFlow(LocalPageTarget.NONE)
+  val localTarget: StateFlow<LocalPageTarget> = _localTarget.asStateFlow()
+
+  private val _fixtureInputText = MutableStateFlow("")
+  val fixtureInputText: StateFlow<String> = _fixtureInputText.asStateFlow()
+
+  private val _selectedReadField = MutableStateFlow(FixtureField.COUNTER)
+  val selectedReadField: StateFlow<FixtureField> = _selectedReadField.asStateFlow()
+
+  private val _isPairing = MutableStateFlow(false)
+  val isPairing: StateFlow<Boolean> = _isPairing.asStateFlow()
+
+  private val _pairingInlineError = MutableStateFlow<String?>(null)
+  val pairingInlineError: StateFlow<String?> = _pairingInlineError.asStateFlow()
+
+  private val _isActionBusy = MutableStateFlow(false)
+  val isActionBusy: StateFlow<Boolean> = _isActionBusy.asStateFlow()
+
+  val sessionState: StateFlow<SessionSnapshot> =
+    runtime?.sessionManager?.state ?: MutableStateFlow(SessionSnapshot()).asStateFlow()
+
+  val connectionState: StateFlow<ConnectionUiState> =
+    runtime?.relayTransport?.connectionState
+      ?: MutableStateFlow(
+        ConnectionUiState(
+          connectedFlavorSupported = BuildConfig.CONNECTED_MODE,
+          status = if (BuildConfig.CONNECTED_MODE) {
+            ConnectionStatus.DISCONNECTED
+          } else {
+            ConnectionStatus.UNAVAILABLE_IN_OFFLINE
+          },
+        )
+      ).asStateFlow()
+
+  val pendingApproval: StateFlow<PendingApproval?> =
+    runtime?.coordinator?.pendingApproval ?: MutableStateFlow<PendingApproval?>(null).asStateFlow()
+
+  val lastAutomationResult: StateFlow<AutomationResultSnapshot?> =
+    runtime?.coordinator?.lastAutomationResult
+      ?: MutableStateFlow<AutomationResultSnapshot?>(null).asStateFlow()
+
+  val activityEntries: StateFlow<List<ActivityEntry>> =
+    runtime?.historyStore?.entries ?: MutableStateFlow<List<ActivityEntry>>(emptyList()).asStateFlow()
+
+  val coordinatorPhase: StateFlow<CoordinatorPhase> =
+    runtime?.coordinator?.phase ?: MutableStateFlow(CoordinatorPhase.IDLE).asStateFlow()
+
   private var currentExecutionId: Long = 0L
+  private var activeRunStartedEpochMs: Long = 0L
+  private var activeRunRequestId: String = ""
   private var loadMode: LoadMode = LoadMode.NONE
   private var mainFrameErrorForRun: String? = null
   private var timeoutJob: Job? = null
+  private var sessionTickJob: Job? = null
 
+  private var boundBridgeInstanceId: Long = 0L
   private var loadUrlCallback: ((String) -> Unit)? = null
   private var evaluateJsCallback: ((String, (String?) -> Unit) -> Unit)? = null
+  private var stopLoadingCallback: (() -> Unit)? = null
+  private var currentUrlProvider: (() -> String?)? = null
+
+  fun selectTab(tab: RevaTab) {
+    _currentTab.value = tab
+  }
+
+  fun setThemePreference(pref: ThemePreference) {
+    _themePreference.value = pref
+  }
+
+  fun updateFixtureInputText(text: String) {
+    if (text.codePointCount(0, text.length) <= CommandValidator.MAX_FILL_CODE_POINTS) {
+      _fixtureInputText.value = text
+    }
+  }
+
+  fun selectReadField(field: FixtureField) {
+    _selectedReadField.value = field
+  }
 
   fun bindWebViewBridge(
     loadUrl: (String) -> Unit,
     evaluateJavascript: (String, (String?) -> Unit) -> Unit,
+    stopLoading: () -> Unit = {},
+    currentUrl: () -> String? = { null },
   ) {
     loadUrlCallback = loadUrl
     evaluateJsCallback = evaluateJavascript
-    startInitialLoad()
+    stopLoadingCallback = stopLoading
+    currentUrlProvider = currentUrl
+
+    val instanceId = bridgeInstanceCounter.incrementAndGet()
+    boundBridgeInstanceId = instanceId
+
+    runtime?.setMainBridge(
+      object : LocalWebViewBridge {
+        override val instanceId: Long = instanceId
+        override fun loadUrl(url: String) = loadUrl(url)
+        override fun evaluateJavascript(script: String, callback: (String?) -> Unit) =
+          evaluateJavascript(script, callback)
+        override fun stopLoading() = stopLoading()
+        override fun currentUrl(): String? = currentUrl()
+      }
+    )
+
+    if (_executionState.value is ExecutionState.Success) {
+      startSilentReload()
+    } else {
+      startInitialLoad()
+    }
   }
 
   fun unbindWebViewBridge() {
     cancelTimeout()
+    val prevId = boundBridgeInstanceId
+    if (prevId != 0L) {
+      runtime?.clearMainBridge(prevId)
+    }
     loadUrlCallback = null
     evaluateJsCallback = null
+    stopLoadingCallback = null
+    currentUrlProvider = null
     currentExecutionId += 1L
     loadMode = LoadMode.NONE
     mainFrameErrorForRun = null
@@ -69,9 +213,24 @@ class RevaBrowserViewModel(
     loader(UrlAllowlist.APPROVED_TEST_URL)
   }
 
+  private fun startSilentReload() {
+    val loader = loadUrlCallback ?: return
+    cancelTimeout()
+    currentExecutionId += 1L
+    loadMode = LoadMode.SILENT_RELOAD
+    mainFrameErrorForRun = null
+    loader(UrlAllowlist.APPROVED_TEST_URL)
+  }
+
   fun onRunTestClicked() {
     val current = _executionState.value
     if (current is ExecutionState.Running || current is ExecutionState.Loading) {
+      return
+    }
+    if (runtime?.coordinator?.phase?.value != null &&
+      runtime.coordinator.phase.value != CoordinatorPhase.IDLE
+    ) {
+      _executionState.value = ExecutionState.Error("Another command is currently running.")
       return
     }
     val loader = loadUrlCallback ?: run {
@@ -81,6 +240,8 @@ class RevaBrowserViewModel(
 
     cancelTimeout()
     val executionId = ++currentExecutionId
+    activeRunStartedEpochMs = runtime?.clock?.currentTimeMillis() ?: System.currentTimeMillis()
+    activeRunRequestId = UUID.randomUUID().toString()
     loadMode = LoadMode.TEST_RUN
     mainFrameErrorForRun = null
     _executionState.value = ExecutionState.Running
@@ -90,13 +251,15 @@ class RevaBrowserViewModel(
   }
 
   fun onPageLoadStarted(url: String?) {
+    runtime?.webExecutor?.onPageStarted(boundBridgeInstanceId, url)
     if (!UrlAllowlist.isAllowedNavigation(url)) {
       onUnexpectedNavigation(url)
     }
   }
 
   fun onMainFrameLoadError(description: String) {
-    if (loadMode == LoadMode.NONE) return
+    runtime?.webExecutor?.onMainFrameError(boundBridgeInstanceId, description)
+    if (loadMode == LoadMode.NONE || loadMode == LoadMode.ENGINE_MANAGED) return
     mainFrameErrorForRun = description.ifBlank { "Failed to load local test page." }
     if (loadMode == LoadMode.INITIAL_LOAD) {
       loadMode = LoadMode.NONE
@@ -105,8 +268,13 @@ class RevaBrowserViewModel(
   }
 
   fun onUnexpectedNavigation(blockedUrl: String?) {
+    runtime?.webExecutor?.onBlockedNavigation(boundBridgeInstanceId, blockedUrl)
     val activeMode = loadMode
-    if (activeMode == LoadMode.TEST_RUN || activeMode == LoadMode.INITIAL_LOAD) {
+    if (
+      activeMode == LoadMode.TEST_RUN ||
+      activeMode == LoadMode.INITIAL_LOAD ||
+      activeMode == LoadMode.SILENT_RELOAD
+    ) {
       cancelTimeout()
       currentExecutionId += 1L
       loadMode = LoadMode.NONE
@@ -118,21 +286,32 @@ class RevaBrowserViewModel(
           "Blocked unexpected navigation."
         }
       _executionState.value = ExecutionState.Error(msg)
+      recordManualTestFailure(ErrorCode.BLOCKED_NAVIGATION, msg)
     }
   }
 
   fun onRendererFailure() {
+    runtime?.webExecutor?.onRendererFailure(boundBridgeInstanceId)
     cancelTimeout()
     currentExecutionId += 1L
     loadMode = LoadMode.NONE
+    _localTarget.value = LocalPageTarget.NONE
     _executionState.value = ExecutionState.Error("WebView renderer process failed.")
+    recordManualTestFailure(ErrorCode.RENDERER_GONE, "WebView renderer process failed.")
   }
 
   fun onPageLoadFinished(loadedUrl: String?) {
+    runtime?.webExecutor?.onPageFinished(boundBridgeInstanceId, loadedUrl)
+    if (loadedUrl == UrlAllowlist.APPROVED_TEST_URL) {
+      _localTarget.value = LocalPageTarget.TEST_PAGE
+    } else if (loadedUrl == UrlAllowlist.APPROVED_FIXTURE_URL) {
+      _localTarget.value = LocalPageTarget.AUTOMATION_FIXTURE
+    }
+
     val executionId = currentExecutionId
     val activeMode = loadMode
 
-    if (activeMode == LoadMode.NONE) return
+    if (activeMode == LoadMode.NONE || activeMode == LoadMode.ENGINE_MANAGED) return
 
     if (!UrlAllowlist.isAllowedNavigation(loadedUrl)) {
       onUnexpectedNavigation(loadedUrl)
@@ -144,6 +323,7 @@ class RevaBrowserViewModel(
       cancelTimeout()
       loadMode = LoadMode.NONE
       _executionState.value = ExecutionState.Error(errorDescription)
+      recordManualTestFailure(ErrorCode.PAGE_LOAD_FAILED, errorDescription)
       return
     }
 
@@ -151,6 +331,9 @@ class RevaBrowserViewModel(
       LoadMode.INITIAL_LOAD -> {
         loadMode = LoadMode.NONE
         _executionState.value = ExecutionState.Ready
+      }
+      LoadMode.SILENT_RELOAD -> {
+        loadMode = LoadMode.NONE
       }
       LoadMode.TEST_RUN -> {
         val evaluator = evaluateJsCallback
@@ -164,7 +347,7 @@ class RevaBrowserViewModel(
           onJavascriptEvaluated(executionId, rawResult)
         }
       }
-      LoadMode.NONE -> Unit
+      LoadMode.NONE, LoadMode.ENGINE_MANAGED -> Unit
     }
   }
 
@@ -182,9 +365,171 @@ class RevaBrowserViewModel(
             pageTitle = parsed.data.pageTitle,
             testCode = parsed.data.testCode,
           )
+        recordManualTestSuccess(parsed.data.pageTitle, parsed.data.testCode)
       }
       is DomExtractionParseResult.Invalid -> {
         _executionState.value = ExecutionState.Error(parsed.reason)
+        recordManualTestFailure(parsed.code, parsed.reason)
+      }
+    }
+  }
+
+  private fun recordManualTestSuccess(title: String, code: String) {
+    val rt = runtime ?: return
+    val now = rt.clock.currentTimeMillis()
+    val duration = (now - activeRunStartedEpochMs).coerceAtLeast(0L)
+    rt.historyStore.record(
+      ActivityEntry(
+        requestId = activeRunRequestId.ifBlank { UUID.randomUUID().toString() },
+        action = CommandAction.RUN_TEST,
+        status = CommandStatus.SUCCEEDED,
+        source = CommandSource.MANUAL,
+        timestampIso = rt.clock.isoUtcFromEpoch(now),
+        epochMs = now,
+        durationMs = duration,
+        shortResult = "Code $code ($title)",
+      )
+    )
+  }
+
+  private fun recordManualTestFailure(errorCode: ErrorCode, reason: String) {
+    val rt = runtime ?: return
+    if (activeRunRequestId.isBlank()) return
+    val now = rt.clock.currentTimeMillis()
+    val duration = (now - activeRunStartedEpochMs).coerceAtLeast(0L)
+    rt.historyStore.record(
+      ActivityEntry(
+        requestId = activeRunRequestId,
+        action = CommandAction.RUN_TEST,
+        status = CommandStatus.FAILED,
+        source = CommandSource.MANUAL,
+        timestampIso = rt.clock.isoUtcFromEpoch(now),
+        epochMs = now,
+        durationMs = duration,
+        shortResult = "${errorCode.wireName}: $reason",
+        errorCode = errorCode,
+      )
+    )
+    activeRunRequestId = ""
+  }
+
+  fun executeManualEngineAction(action: CommandAction, args: CommandArgs = CommandArgs.Empty) {
+    val rt = runtime ?: return
+    if (_isActionBusy.value) return
+    val reqId = UUID.randomUUID().toString()
+    val rawJson = CommandValidator.buildRequestJson(reqId, action, args)
+    val validation = CommandValidator.validateJson(
+      rawJson = rawJson,
+      source = CommandSource.MANUAL,
+      sourceOrigin = "manual_ui",
+    )
+    if (validation is CommandValidationResult.Invalid) {
+      _pairingInlineError.value = validation.message
+      return
+    }
+    val req = (validation as CommandValidationResult.Valid).request
+    viewModelScope.launch {
+      _isActionBusy.value = true
+      val prevMode = loadMode
+      loadMode = LoadMode.ENGINE_MANAGED
+      try {
+        rt.coordinator.executeCommand(
+          request = req,
+          requiresForeground = false,
+          scopeForCountdown = viewModelScope,
+        )
+        _localTarget.value = rt.webExecutor.currentTarget()
+      } finally {
+        if (loadMode == LoadMode.ENGINE_MANAGED) {
+          loadMode = prevMode
+        }
+        _isActionBusy.value = false
+      }
+    }
+  }
+
+  fun onToggleSession(enable: Boolean) {
+    val rt = runtime ?: return
+    if (enable) {
+      rt.sessionManager.enableSession()
+      startSessionTicker()
+    } else {
+      sessionTickJob?.cancel()
+      rt.stopSessionAndCleanup()
+    }
+  }
+
+  fun onPairRelay(origin: String, pairingSecret: String) {
+    val rt = runtime ?: return
+    viewModelScope.launch {
+      _isPairing.value = true
+      _pairingInlineError.value = null
+      val res = rt.relayTransport.pair(origin, pairingSecret)
+      _pairingInlineError.value = res.exceptionOrNull()?.message
+      _isPairing.value = false
+    }
+  }
+
+  fun onToggleRemotePolling(enable: Boolean) {
+    val rt = runtime ?: return
+    if (enable) {
+      if (!rt.sessionManager.refreshAndCheckActive()) {
+        rt.sessionManager.enableSession()
+        startSessionTicker()
+      }
+      rt.relayTransport.startForegroundPolling()
+    } else {
+      rt.relayTransport.stopPolling()
+    }
+  }
+
+  fun onStopAndRevoke() {
+    val rt = runtime ?: return
+    sessionTickJob?.cancel()
+    viewModelScope.launch {
+      rt.stopSessionAndCleanup()
+      rt.relayTransport.stopAndRevoke()
+      _pairingInlineError.value = null
+    }
+  }
+
+  fun onApprovePending(requestId: String, payloadHash: String) {
+    runtime?.coordinator?.approvePending(requestId, payloadHash)
+  }
+
+  fun onDenyPending(requestId: String) {
+    runtime?.coordinator?.denyPending(requestId)
+  }
+
+  fun onClearHistory() {
+    runtime?.historyStore?.clear()
+  }
+
+  fun exportRedactedHistoryJson(): String {
+    return runtime?.historyStore?.exportRedactedJson()
+      ?: """{"scope":"current_session_in_memory","count":0,"entries":[]}"""
+  }
+
+  fun onAppForegrounded() {
+    runtime?.coordinator?.setForeground(true)
+    runtime?.relayTransport?.onAppForegrounded()
+  }
+
+  fun onAppBackgrounded() {
+    runtime?.coordinator?.setForeground(false)
+    runtime?.relayTransport?.onAppBackgrounded()
+  }
+
+  private fun startSessionTicker() {
+    sessionTickJob?.cancel()
+    val rt = runtime ?: return
+    sessionTickJob = viewModelScope.launch {
+      while (isActive) {
+        if (!rt.sessionManager.refreshAndCheckActive()) {
+          rt.stopSessionAndCleanup()
+          break
+        }
+        delay(1_000L)
       }
     }
   }
@@ -196,8 +541,9 @@ class RevaBrowserViewModel(
         if (executionId == currentExecutionId && loadMode == LoadMode.TEST_RUN) {
           currentExecutionId += 1L
           loadMode = LoadMode.NONE
-          _executionState.value =
-            ExecutionState.Error("Test execution timed out after ${executionTimeoutMs / 1000} seconds.")
+          val msg = "Test execution timed out after ${executionTimeoutMs / 1000} seconds."
+          _executionState.value = ExecutionState.Error(msg)
+          recordManualTestFailure(ErrorCode.TIMEOUT, msg)
         }
       }
   }
@@ -210,6 +556,16 @@ class RevaBrowserViewModel(
   override fun onCleared() {
     super.onCleared()
     cancelTimeout()
+    sessionTickJob?.cancel()
+  }
+
+  class Factory(
+    private val runtime: RevaBridgeRuntime,
+  ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+      return RevaBrowserViewModel(runtime = runtime) as T
+    }
   }
 
   companion object {

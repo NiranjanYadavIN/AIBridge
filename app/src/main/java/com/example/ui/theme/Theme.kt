@@ -6,6 +6,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
+enum class ThemePreference(val label: String) {
+  LIGHT("Light"),
+  DARK("Dark"),
+  SYSTEM("System"),
+}
+
 private val DarkColorScheme =
   darkColorScheme(
     primary = DarkPrimary,
@@ -22,9 +28,9 @@ private val DarkColorScheme =
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceContainerLow = DarkSurfaceVariant,
-    surfaceContainer = DarkSurface,
-    surfaceContainerHigh = DarkSurfaceContainer,
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceVariant,
     outline = DarkOutline,
     outlineVariant = DarkOutlineVariant,
     error = DarkError,
@@ -50,8 +56,8 @@ private val LightColorScheme =
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
     surfaceContainerLow = LightSurface,
-    surfaceContainer = LightSurfaceVariant,
-    surfaceContainerHigh = LightSurfaceContainer,
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerHigh = LightSurfaceVariant,
     outline = LightOutline,
     outlineVariant = LightOutlineVariant,
     error = LightError,
@@ -62,7 +68,12 @@ private val LightColorScheme =
 
 @Composable
 fun RevaBrowserTheme(
-  darkTheme: Boolean = isSystemInDarkTheme(),
+  themePreference: ThemePreference = ThemePreference.LIGHT,
+  darkTheme: Boolean = when (themePreference) {
+    ThemePreference.LIGHT -> false
+    ThemePreference.DARK -> true
+    ThemePreference.SYSTEM -> isSystemInDarkTheme()
+  },
   content: @Composable () -> Unit,
 ) {
   val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
