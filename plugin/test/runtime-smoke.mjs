@@ -14,3 +14,21 @@ const list=await rpc({jsonrpc:"2.0",id:2,method:"tools/list"});assert.equal(list
 const usage=await rpc({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"usage_status",arguments:{}}});
 assert.equal(usage.result.structuredContent.remainingReads,50);
 console.log("PASS: real local Worker HTMLRewriter, Durable Object concurrent reservation, MCP HTTP initialize/list/usage");
+
+const adminPath="/admin/api/settings", auth={authorization:"Bearer local-test-only-not-production-0123456789","content-type":"application/json"};
+assert.equal((await get(adminPath)).status,401);
+assert.equal((await get(adminPath,{headers:{...auth,origin:"https://other-domain.com"}})).status,403);
+const admin=await (await get(adminPath,{headers:auth})).json();
+assert.equal(admin.config.version,0);
+const next=structuredClone(admin.config.settings);next.beta.userReads=10;next.launchDraft.welcomeBrowserSeconds=300;
+const put=(version,settings)=>get(adminPath,{method:"PUT",headers:auth,body:JSON.stringify({expectedVersion:version,settings})});
+const save=await put(0,next);assert.equal(save.status,200);assert.equal((await save.json()).config.version,1);
+assert.equal((await put(0,next)).status,409);
+assert.equal((await (await get("/quota?p=b")).json()).remainingReads,10);
+assert.equal((await (await get("/quota")).json()).remainingReads,0);
+const invalid=structuredClone(next);invalid.beta.globalReads=501;assert.equal((await put(1,invalid)).status,400);
+next.beta.readsEnabled=false;assert.equal((await put(1,next)).status,200);
+assert.equal((await get("/quota?p=b",{method:"POST"})).status,409);
+const saved=await (await get(adminPath,{headers:auth})).json();assert.equal(saved.audit.length,2);assert.equal(saved.config.settings.launchDraft.welcomeBrowserSeconds,300);
+assert.equal((await get("/admin")).status,200);assert.equal((await get("/admin/app.js")).status,200);
+console.log("PASS: authenticated admin configuration, stale version rejection, live quota updates, hard cap, kill switch, audit");

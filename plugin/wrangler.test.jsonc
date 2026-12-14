@@ -8,7 +8,9 @@
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
-    "EXECUTION_ENABLED": "true"
+    "EXECUTION_ENABLED": "true",
+    "ADMIN_ENABLED": "true",
+    "ADMIN_TOKEN": "local-test-only-not-production-0123456789"
   },
   "durable_objects": {
     "bindings": [

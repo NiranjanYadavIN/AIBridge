@@ -1,3 +1,4 @@
+import {handleAdmin} from "../src/admin.mjs";
 // LOCAL TEST ENTRY ONLY. Never deploy this configuration; production main is src/index.mjs.
 import {extractHtml} from "../src/lite.mjs";
 import {quotaCall} from "../src/ledger.mjs";
@@ -6,6 +7,7 @@ export {QuotaLedger} from "../src/ledger.mjs";
 const a="a".repeat(64),b="b".repeat(64);
 export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
+  if(path==="/admin"||path.startsWith("/admin/"))return handleAdmin(request,env);
   if(path==="/ready")return new Response("ready");
   if(path==="/parse"){
     const html="<title>Owner fixture</title>"+Array.from({length:21},(_,i)=>"<h2>Heading "+(i+1)+"</h2>").join("")+"<p>Actual static text.</p><a href='/other'>Other</a>";
