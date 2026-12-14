@@ -1,0 +1,20 @@
+# Private beta deployment gates
+
+Current state: local Worker tests passed at c7b2cc80. No hosted service or external authorization provider configured.
+
+## 1. Production bundle
+Run npm ci, npm run check and npm test in plugin/. CI also exercises the local Worker and Durable Object. The production Wrangler dry run validates bundling without publishing. Never deploy wrangler.test.jsonc.
+
+## 2. Owner-approved hosting
+Confirm Cloudflare Free plan and account-wide quotas. The first deployment must have execution, browser and admin disabled, with no browser binding, empty invites and empty source registry. Use an actual HTTPS Worker route only after owner authorization. Verify /health and preview pages. No payment or paid upgrade.
+
+## 3. Identity provider
+Select a standards-compatible authorization provider and register an OAuth client compatible with the current ChatGPT MCP authorization requirements. Verify discovery, authorization code with PKCE, redirect registration, short-lived signed JWT access tokens, audience bound to the actual MCP URL, issuer, JWKS, scope and revocation. Configure the existing resource server with these provider values and up to 15 invited subjects. Existing code is not an authorization server. Keep public registration disabled. Do not put credentials in GitHub source or chat.
+
+## 4. Read-only pilot
+Register one owner-controlled HTTPS page with documented authorization. Verify DNS, network boundaries and no redirects. After owner approval, enable execution and use MCP Inspector to check initialize, list tools, fetch_page and usage_status; check actual page content and quota changes. Test two invited users, expired and uninvited tokens, missing credentials and unauthorized sources. Connect the MCP endpoint to ChatGPT only through a supported account/client; record blockers if custom MCP connection is unavailable.
+
+## 5. Browser and release
+Do not enable the browser until provider API, all egress, session closure, wall time and actual billing are verified. Do not reset unresolved reservations. Interaction engine, user sign-in UX, final privacy/terms and support, deletion, operator MFA, abuse controls, actual provider reconciliation and paid credits/payment are still outstanding. No public submission or charging without owner approval.
+
+Rollback: disable execution; preserve usage and reservations. Disable admin access. Revert deployment only if authorized. Never clear unresolved browser reservations as a substitute for provider confirmation.
