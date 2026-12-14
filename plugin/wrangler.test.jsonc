@@ -11,13 +11,18 @@
     "EXECUTION_ENABLED": "true",
     "ADMIN_ENABLED": "true",
     "ADMIN_TOKEN": "local-test-only-not-production-0123456789",
-    "BROWSER_VERIFIED": "true"
+    "BROWSER_VERIFIED": "true",
+    "LOCAL_BILLING_TEST": "true"
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "QUOTA",
         "class_name": "QuotaLedger"
+      },
+      {
+        "name": "BILLING_SANDBOX",
+        "class_name": "BillingSandboxObject"
       }
     ]
   },
@@ -26,6 +31,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "QuotaLedger"
+      ]
+    },
+    {
+      "tag": "v2-sandbox",
+      "new_sqlite_classes": [
+        "BillingSandboxObject"
       ]
     }
   ]

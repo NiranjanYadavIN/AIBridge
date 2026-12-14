@@ -24,3 +24,6 @@ The extract_records tool supports the fixed product_jsonld profile on owner-cont
 
 ## Website sign-in (disabled until provider configured)
 Invite-only OIDC authorization-code login with PKCE, nonce, encrypted short-lived HttpOnly cookies, signed ID-token verification and per-user quota dashboard. Configure a confidential OIDC web client with callback /account/callback and client_secret_post, same issuer/subject mapping as MCP. Store OIDC_CLIENT_SECRET and a random 32-byte base64url ACCOUNT_COOKIE_KEY as Worker secrets. Never commit credentials. ACCOUNT_ENABLED defaults false. The local callback tests use a signed identity and a fake token exchange, not a deployed identity provider. Cookie sessions last at most 15 minutes; logout clears the local cookie, not provider SSO. Public signup, provider revocation integration, MFA and actual hosted OAuth/ChatGPT verification remain release gates.
+
+## Billing accounting sandbox
+Test-only order/wallet ledger with integer paise and milli-credits, price snapshots, capture idempotency, atomic spends, credit expiry, tenant isolation, dispute freeze and raw-body HMAC verification. Dedicated local Durable Object; not exported from production entry, no gateway or live payment. See docs/PAYMENT_RELEASE_BOUNDARY.md.

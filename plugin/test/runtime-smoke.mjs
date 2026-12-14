@@ -49,3 +49,24 @@ assert.equal(report.usage.browserReservedMs,30000);assert.equal(report.usage.bro
 console.log("PASS: durable browser reservations and uncertain closure halt, reporting without invented billed cost");
 
 const extracted=await (await get("/records")).json();assert.deepEqual(extracted.data.records,[{name:"Fixture widget",sku:"F1",url:"https://owner-domain.com/widget",price:"99.00",currency:"INR"}]);assert.equal(extracted.data.invalidScripts,1);console.log("PASS: real Worker JSON-LD product extraction");
+
+const bill=(op,args)=>get("/billing-sandbox",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({op,args})});
+const ownerA="a".repeat(64),ownerB="b".repeat(64),fixedNow=Date.parse("2026-12-14T12:00:00Z");
+let bo=await bill("create",{orderId:"sandbox_order_1",owner:ownerA,pack:"starter",now:fixedNow});
+assert.equal(bo.status,200);assert.equal((await bo.json()).quote.amountPaise,19900);
+assert.equal((await bill("order",{owner:ownerB,orderId:"sandbox_order_1"})).status,409);
+assert.equal((await bill("bind",{orderId:"sandbox_order_1",providerOrderId:"sandbox_provider_1"})).status,200);
+const capture={providerOrderId:"sandbox_provider_1",paymentId:"sandbox_payment_1",amountPaise:19900,currency:"INR",status:"captured",now:fixedNow};
+assert.equal((await bill("capture",{...capture,amountPaise:1})).status,409);
+assert.equal((await bill("capture",{...capture,status:"authorized"})).status,409);
+const captures=await Promise.all(Array.from({length:8},()=>bill("capture",capture)));
+const captureData=await Promise.all(captures.map(r=>r.json()));
+assert.equal(captureData.filter(x=>x.duplicate===false).length,1);assert.equal(captureData.filter(x=>x.duplicate===true).length,7);
+assert.equal((await (await bill("balance",{owner:ownerA,now:fixedNow})).json()).availableMilliCredits,400000);
+assert.equal((await (await bill("balance",{owner:ownerB,now:fixedNow})).json()).availableMilliCredits,0);
+const spends=await Promise.all([bill("spend",{owner:ownerA,spendId:"spend1",milliCredits:300000,now:fixedNow}),bill("spend",{owner:ownerA,spendId:"spend2",milliCredits:300000,now:fixedNow})]);
+assert.equal(spends.filter(r=>r.ok).length,1);
+assert.equal((await (await bill("balance",{owner:ownerA,now:fixedNow})).json()).availableMilliCredits,100000);
+assert.equal((await bill("dispute",{paymentId:capture.paymentId})).status,200);
+const frozen=await (await bill("balance",{owner:ownerA,now:fixedNow})).json();assert.equal(frozen.frozen,true);assert.equal(frozen.availableMilliCredits,0);
+console.log("PASS: real Durable Object sandbox billing: capture once under concurrency, wrong amount/state rejected, wallet isolation, atomic spend and dispute freeze");

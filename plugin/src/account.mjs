@@ -1,3 +1,4 @@
+import {boundedBytes} from "./lite.mjs";
 import {CompactEncrypt,compactDecrypt,base64url,createRemoteJWKSet,jwtVerify} from "jose";
 import {BridgeError,safeError} from "./policy.mjs";
 import {quotaCall} from "./ledger.mjs";
@@ -52,7 +53,7 @@ export async function handleAccount(req,env,{fetcher=fetch,meter=quotaCall,keySe
    const code=u.searchParams.get("code");if(!code||code.length>2048)throw new BridgeError("LOGIN_INVALID","Sign-in response invalid.");
    const r=await fetcher(c.token,{method:"POST",redirect:"error",signal:AbortSignal.timeout(8000),headers:{"content-type":"application/x-www-form-urlencoded",accept:"application/json"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:c.callback,client_id:c.client,client_secret:c.secret,code_verifier:flow.verifier})});
    if(!r.ok)throw new BridgeError("LOGIN_FAILED","Identity provider did not complete sign-in.");
-   const data=await r.json();if(typeof data.id_token!=="string"||data.id_token.length>8192)throw new BridgeError("LOGIN_FAILED","Missing identity token.");
+   const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await boundedBytes(r.body,65536)));if(typeof data.id_token!=="string"||data.id_token.length>8192)throw new BridgeError("LOGIN_FAILED","Missing identity token.");
    const identity=await verifyIdentity(data.id_token,keySet??createRemoteJWKSet(new URL(c.jwks),{timeoutDuration:3000}),c,flow);
    const exp=Math.min(Date.now()+900000,identity.identityExp);
    return redirect("/account",[cookie(STATE,"",0),cookie(SESSION,await seal({kind:"session",principal:identity.principal,sub:identity.sub,exp},c.key),Math.max(0,Math.floor((exp-Date.now())/1000)))]);
