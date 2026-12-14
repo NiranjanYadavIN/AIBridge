@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RevaBrowser PoC</string>
+    <string name="top_bar_title">RevaBrowser</string>
+    <string name="poc_badge_label">Proof of Concept</string>
+    <string name="webview_section_label">Isolated Local WebView</string>
+    <string name="run_test_button">Run test</string>
+    <string name="running_test_button">Running test…</string>
+    <string name="result_card_title">Native Extraction Result</string>
+    <string name="result_success_heading">Test successful</string>
+    <string name="result_page_title_label">Page title:</string>
+    <string name="result_test_code_label">Test code:</string>
+    <string name="result_placeholder_hint">Tap "Run test" to reload the bundled local page, execute JavaScript, and extract the live DOM values.</string>
+    <string name="status_loading">Loading</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_running">Running</string>
+    <string name="status_success">Success</string>
+    <string name="status_error">Error</string>
+</resources>
