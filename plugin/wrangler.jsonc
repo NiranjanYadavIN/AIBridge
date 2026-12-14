@@ -16,7 +16,8 @@
     "JWKS_URL": "",
     "RESOURCE_URL": "",
     "REQUIRED_SCOPE": "aibridge:read",
-    "ADMIN_ENABLED": "false"
+    "ADMIN_ENABLED": "false",
+    "BROWSER_VERIFIED": "false"
   },
   "durable_objects": {
     "bindings": [

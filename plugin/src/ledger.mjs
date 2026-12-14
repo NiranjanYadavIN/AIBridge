@@ -1,3 +1,4 @@
+import {browserStatus,reserveBrowser,attachSession,finishBrowser} from "./browser-meter.mjs";
 import {LIMITS, BridgeError} from "./policy.mjs";
 import {readSettings,updateSettings,defaults} from "./settings.mjs";
 export function utcDay(now=Date.now()){return new Date(now).toISOString().slice(0,10);}
@@ -22,7 +23,7 @@ export class QuotaLedger {
   async fetch(request){
     try{
       if(request.method!=="POST")return new Response(null,{status:405});
-      const {op,principal,count,expectedVersion,settings}=await request.json();
+      const {op,principal,count,expectedVersion,settings,jobId,sessionId,closed,elapsedMs}=await request.json();
       if(op==="admin_get"||op==="admin_save"){
         if(this.env.ADMIN_ENABLED!=="true")throw new BridgeError("ADMIN_DISABLED","Admin access disabled.");
         const result=await this.ctx.storage.transaction(async txn=>{
@@ -36,9 +37,24 @@ export class QuotaLedger {
         return Response.json({ok:true,...result});
       }
       if(typeof principal!=="string"||!/^[a-f0-9]{64}$/.test(principal))throw new BridgeError("INVALID_REQUEST","Invalid principal.");
+      if(["browser_reserve","browser_attach","browser_finish"].includes(op)){
+        const result=await this.ctx.storage.transaction(async txn=>{
+          const old=await txn.get("browser");
+          const config=readSettings(await txn.get("settings")).settings;
+          let next;
+          if(op==="browser_reserve"){
+            if(this.env.EXECUTION_ENABLED!=="true"||this.env.BROWSER_VERIFIED!=="true")throw new BridgeError("BROWSER_DISABLED","Provider gate closed.");
+            next=reserveBrowser(old,principal,jobId,Date.now(),config.beta,config.launchDraft);
+          }else if(op==="browser_attach")next=attachSession(old,principal,jobId,sessionId);
+          else next=finishBrowser(old,principal,jobId,{closed,elapsedMs},Date.now());
+          await txn.put("browser",next);
+          return {reserved:op==="browser_reserve",halted:next.halted,active:!!next.active};
+        });
+        return Response.json({ok:true,...result});
+      }
       if(op==="status"){
-        const result=await this.ctx.storage.transaction(async txn=>quotaStatus(await txn.get("daily"),principal,utcDay(),readSettings(await txn.get("settings")).settings.beta));
-        return Response.json({ok:true,...result,remainingReads:this.env.EXECUTION_ENABLED==="true"?result.remainingReads:0});
+        const result=await this.ctx.storage.transaction(async txn=>{const beta=readSettings(await txn.get("settings")).settings.beta;return {...quotaStatus(await txn.get("daily"),principal,utcDay(),beta),...browserStatus(await txn.get("browser"),principal,Date.now(),beta)};});
+        return Response.json({ok:true,...result,remainingReads:this.env.EXECUTION_ENABLED==="true"?result.remainingReads:0,browserEnabled:this.env.EXECUTION_ENABLED==="true"&&this.env.BROWSER_VERIFIED==="true"&&result.browserEnabled});
       }
       if(op!=="reserve")throw new BridgeError("INVALID_REQUEST","Unknown operation.");
       if(this.env.EXECUTION_ENABLED!=="true")throw new BridgeError("EXECUTION_DISABLED","Execution is disabled.");

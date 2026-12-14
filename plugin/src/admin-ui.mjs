@@ -3,13 +3,13 @@ export const adminHtml=`<!doctype html><html lang="en"><meta charset="utf-8"><me
 <header><h1>AIBridge Admin</h1><p>RevaMine Technologies · Private beta control center</p></header>
 <section><label>Operator access token<input id="token" type="password" autocomplete="off" maxlength="256"></label><p>Token stays in this page's memory only. Never share it in chat.</p><div class="actions"><button id="load">Load settings</button><button id="logout" class="secondary">Lock panel</button></div><p id="status" role="status" aria-live="polite"></p></section>
 <main id="controls" hidden><section><h2>Live beta controls</h2><p>Changes apply to new requests. Existing usage is not reset. Maximum: 50 reads/user/day and 500 globally, until a separate capacity review.</p><div class="grid" id="beta"></div></section>
-<section><h2>Public launch & pricing draft</h2><p class="notice">Draft only. Browser execution, public registration, billing and payments remain disabled. Changing these fields does not grant credits or charge users.</p><div class="grid" id="draft"></div></section>
+<section><h2>Public launch & pricing draft</h2><p class="notice">Draft only. Public registration, billing and payments remain disabled. Welcome settings govern future beta grants only after provider verification; pricing fields are drafts.</p><div class="grid" id="draft"></div></section>
 <div class="actions"><button id="save">Save settings</button><button id="reload" class="secondary">Discard changes & reload</button></div>
 <section><h2>Configuration history</h2><pre id="audit"></pre></section></main><script src="/admin/app.js" defer></script></html>`;
 export const adminScript=`"use strict";
 const $=id=>document.getElementById(id);let current=null,busy=false;
 const fields={beta:[
-["readsEnabled","Enable Lite reads","bool"],["userReads","Daily reads per tester","number",0,50],["globalReads","Daily global reads","number",0,500]
+["readsEnabled","Enable Lite reads","bool"],["userReads","Daily reads per tester","number",0,50],["globalReads","Daily global reads","number",0,500],["browserEnabled","Allow beta browser (provider verification required)","bool"],["browserUserMs","Daily browser milliseconds per tester","number",0,30000],["browserGlobalMs","Global browser milliseconds/day","number",0,480000]
 ],launchDraft:[
 ["freeRegistration","Allow free registration","bool"],["freeDailyReads","Daily free webpage reads","number",0,10000],
 ["welcomeBrowserSeconds","Welcome browser seconds","number",0,36000],["welcomeFrequency","Welcome grant frequency","select",["once","monthly"]],["welcomeValidityDays","Welcome validity (days)","number",1,3650],
