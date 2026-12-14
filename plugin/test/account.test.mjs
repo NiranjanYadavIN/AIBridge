@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {generateKeyPair,SignJWT,base64url} from "jose";
+import {accountConfig,createLogin,seal,unseal,verifyIdentity,handleAccount} from "../src/account.mjs";
+const root="https://bridge.owner-domain.com",issuer="https://identity.owner-domain.com";
+const env={ACCOUNT_ENABLED:"true",RESOURCE_URL:root+"/mcp",ISSUER:issuer,JWKS_URL:issuer+"/jwks",OIDC_AUTHORIZE_URL:issuer+"/authorize",OIDC_TOKEN_URL:issuer+"/token",OIDC_CLIENT_ID:"local-fixture-client",OIDC_CLIENT_SECRET:"local-fixture-only",ACCOUNT_COOKIE_KEY:base64url.encode(crypto.getRandomValues(new Uint8Array(32))),INVITED_SUBJECTS_JSON:'["a","b"]'};
+const c=accountConfig(env),keys=await generateKeyPair("ES256");
+test("private OIDC flow: PKCE, encrypted state, nonce and invite binding",async()=>{
+ const {url,flow,cookie}=await createLogin(c);const u=new URL(url);
+ assert.equal(u.searchParams.get("code_challenge_method"),"S256");assert.equal(u.searchParams.get("nonce"),flow.nonce);assert.equal(u.searchParams.get("state"),flow.state);assert.ok(cookie.includes("HttpOnly"));assert.ok(!cookie.includes(flow.verifier));
+ const sealed=await seal(flow,c.key);assert.deepEqual(await unseal(sealed,c.key,"state"),flow);
+ await assert.rejects(unseal(sealed,c.key,"session"));await assert.rejects(unseal(sealed,c.key,"state",flow.exp+1));
+ const signed=async(sub,nonce)=>new SignJWT({nonce}).setProtectedHeader({alg:"ES256"}).setIssuer(issuer).setAudience(c.client).setSubject(sub).setIssuedAt().setExpirationTime("5m").sign(keys.privateKey);
+ const identity=await verifyIdentity(await signed("a",flow.nonce),keys.publicKey,c,flow);assert.match(identity.principal,/^[a-f0-9]{64}$/);
+ await assert.rejects(verifyIdentity(await signed("other",flow.nonce),keys.publicKey,c,flow));await assert.rejects(verifyIdentity(await signed("a","wrong"),keys.publicKey,c,flow));
+});
+test("complete local login callback, isolated usage, logout and invalid state",async()=>{
+ const {flow,cookie}=await createLogin(c);const stateCookie=cookie.split(";")[0];
+ const signed=await new SignJWT({nonce:flow.nonce}).setProtectedHeader({alg:"ES256"}).setIssuer(issuer).setAudience(c.client).setSubject("a").setIssuedAt().setExpirationTime("5m").sign(keys.privateKey);
+ let exchanges=0;const opts={keySet:keys.publicKey,fetcher:async(u,o)=>{exchanges++;assert.equal(u,c.token);assert.equal(o.body.get("code_verifier"),flow.verifier);return Response.json({id_token:signed});}};
+ const callback=state=>new Request(root+"/account/callback?code=fixture&state="+state,{headers:{cookie:stateCookie}});
+ assert.equal((await handleAccount(callback("wrong"),env,opts)).status,400);assert.equal(exchanges,0);
+ const r=await handleAccount(callback(flow.state),env,opts);assert.equal(r.status,303);assert.equal(r.headers.get("location"),"/account");
+ const session=r.headers.getSetCookie().find(x=>x.startsWith("__Host-aibridge-session=")).split(";")[0];
+ const page=await handleAccount(new Request(root+"/account",{headers:{cookie:session}}),env,{meter:async(_e,op,p)=>{assert.equal(op,"status");assert.match(p,/^[a-f0-9]{64}$/);return {remainingReads:17,browserEnabled:false};}});
+ assert.match(await page.text(),/<dd>17<\/dd>/);
+ const removed=await handleAccount(new Request(root+"/account",{headers:{cookie:session}}),{...env,INVITED_SUBJECTS_JSON:'["b"]'});assert.match(await removed.text(),/Sign in with identity provider/);
+ const logout=await handleAccount(new Request(root+"/account/logout",{method:"POST",headers:{origin:root,cookie:session}}),env);assert.equal(logout.status,303);assert.match(logout.headers.getSetCookie()[0],/Max-Age=0/);
+ assert.equal((await handleAccount(new Request(root+"/account"),{})).status,404);
+});

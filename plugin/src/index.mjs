@@ -1,3 +1,4 @@
+import {handleAccount} from "./account.mjs";
 import {siteResponse} from "./site.mjs";
 import {handleAdmin} from "./admin.mjs";
 import {authenticate,resourceMetadata} from "./auth.mjs";
@@ -9,6 +10,7 @@ const headers={"cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(v,status=200,extra={})=>Response.json(v,{status,headers:{...headers,...extra}});
 export default {async fetch(request,env){
   const u=new URL(request.url);
+  if(u.pathname==="/account"||u.pathname.startsWith("/account/"))return handleAccount(request,env);
   if(u.pathname==="/admin"||u.pathname.startsWith("/admin/"))return handleAdmin(request,env);
   if(request.method==="GET"){const page=siteResponse(u.pathname);if(page)return page;}
   if(u.pathname==="/health"&&request.method==="GET")return json({service:"aibridge",version:"0.1.0",mode:"private-development",browserEnabled:false,executionEnabled:env.EXECUTION_ENABLED==="true"});

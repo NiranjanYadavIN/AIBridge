@@ -17,7 +17,11 @@
     "RESOURCE_URL": "",
     "REQUIRED_SCOPE": "aibridge:read",
     "ADMIN_ENABLED": "false",
-    "BROWSER_VERIFIED": "false"
+    "BROWSER_VERIFIED": "false",
+    "ACCOUNT_ENABLED": "false",
+    "OIDC_AUTHORIZE_URL": "",
+    "OIDC_TOKEN_URL": "",
+    "OIDC_CLIENT_ID": ""
   },
   "durable_objects": {
     "bindings": [
