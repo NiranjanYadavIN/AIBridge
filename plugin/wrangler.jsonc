@@ -1,0 +1,36 @@
+{
+  "name": "aibridge-plugin",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "EXECUTION_ENABLED": "false",
+    "APPROVED_SOURCES_JSON": "[]",
+    "INVITED_SUBJECTS_JSON": "[]",
+    "ISSUER": "",
+    "AUDIENCE": "",
+    "JWKS_URL": "",
+    "RESOURCE_URL": "",
+    "REQUIRED_SCOPE": "aibridge:read"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "QUOTA",
+        "class_name": "QuotaLedger"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "QuotaLedger"
+      ]
+    }
+  ]
+}
