@@ -14,7 +14,7 @@ const profile=await mkdtemp(join(tmpdir(),"aibridge-browser-"));
 const url="https://aibridge-fixture.com/catalog";
 const html="<html><head><title>Fixture before JS</title></head><body><h1>Starting</h1><p>Static</p><script>document.title='Fixture rendered';document.querySelector('h1').textContent='JS ready';document.querySelector('p').textContent='Inventory: 42';</script><a href='/catalog'>Catalog</a></body></html>";
 const principal="a".repeat(64),calls=[];
-let chrome,ws,exitPromise,closed=false,fulfilled=0,denied=0;
+let chrome,ws,exitPromise,closed=false,fulfilled=0,denied=0,chromeStderr="";
 async function closeChrome(){
  try{ws?.close();}catch{}
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){
@@ -26,14 +26,16 @@ async function closeChrome(){
  closed=true;
 }
 try{
- chrome=spawn(executable,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--disable-component-update","--disable-sync","--no-first-run","--no-default-browser-check","--host-resolver-rules=MAP * ~NOTFOUND","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+ chrome=spawn(executable,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--disable-component-update","--disable-sync","--no-first-run","--no-default-browser-check","--host-resolver-rules=MAP * ~NOTFOUND","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
+ chrome.stderr.on("data",chunk=>{chromeStderr=(chromeStderr+String(chunk)).slice(-12000);});
  exitPromise=once(chrome,"exit");
  let port;
- for(let i=0;i<100;i++){
+ for(let i=0;i<200;i++){
+  if(chrome.exitCode!==null||chrome.signalCode!==null)break;
   try{port=Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);if(port)break;}catch{}
   await new Promise(r=>setTimeout(r,100));
  }
- assert.ok(port,"Chrome DevTools port unavailable");
+ assert.ok(port,"Chrome DevTools port unavailable. Exit="+chrome.exitCode+" signal="+chrome.signalCode+" stderr="+chromeStderr);
  const targets=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
  const target=targets.find(t=>t.type==="page");assert.ok(target);
  ws=new WebSocket(target.webSocketDebuggerUrl);

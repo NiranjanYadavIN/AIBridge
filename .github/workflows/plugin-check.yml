@@ -42,7 +42,7 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: npx --yes --package wrangler@4.173.1 wrangler deploy --config wrangler.jsonc --dry-run --outdir /tmp/aibridge-dry-run
   chromium:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: plugin
