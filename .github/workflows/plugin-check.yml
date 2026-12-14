@@ -41,3 +41,8 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
         run: npx --yes --package wrangler@4.173.1 wrangler deploy --config wrangler.jsonc --dry-run --outdir /tmp/aibridge-dry-run
+      - name: Real local Chromium render integration (no provider calls)
+        run: |
+          export AIBRIDGE_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$AIBRIDGE_CHROME"
+          node test/chromium-smoke.mjs

@@ -11,6 +11,7 @@ const rpc=async(body)=>{const r=await get("/mcp",{method:"POST",headers:{"conten
 const init=await rpc({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"local-smoke",version:"1"}}});
 assert.equal(init.result.serverInfo.name,"aibridge");
 const list=await rpc({jsonrpc:"2.0",id:2,method:"tools/list"});assert.equal(list.result.tools.length,3);
+for(const tool of list.result.tools)assert.deepEqual(tool._meta.securitySchemes,[{type:"oauth2",scopes:["aibridge:read"]}]);
 const usage=await rpc({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"usage_status",arguments:{}}});
 assert.equal(usage.result.structuredContent.remainingReads,50);
 console.log("PASS: real local Worker HTMLRewriter, Durable Object concurrent reservation, MCP HTTP initialize/list/usage");

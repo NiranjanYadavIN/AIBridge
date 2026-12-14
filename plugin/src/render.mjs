@@ -46,7 +46,7 @@ export async function renderPage(env,p,url,fields,{meter=quotaCall,now=Date.now}
     for(const f of fields)if(f==="links"){output.links=(Array.isArray(data.links)?data.links:[]).filter(h=>{try{return new URL(exactHttps(h)).origin===new URL(approved).origin;}catch{return false;}});}else if(["title","text","headings"].includes(f))output[f]=data[f];
     if(!Object.values(output).some(x=>x?.length))throw new BridgeError("NO_CONTENT","No requested rendered content.");
     if(new TextEncoder().encode(JSON.stringify(output)).length>12000)throw new BridgeError("OUTPUT_LIMIT","Rendered result too large; select fewer fields.");
-    result={status:"SUCCEEDED",engine:"RENDER",sourceUrl:approved,finalUrl:approved,data:output};
+    result={status:"SUCCEEDED",engine:"RENDER",sourceUrl:approved,finalUrl:approved,observedAt:new Date(now()).toISOString(),data:output};
   }catch(e){error=safeError(e);}
   finally{
     try{socket?.close();}catch{}

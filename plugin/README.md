@@ -15,3 +15,6 @@ Cloudflare native Browser Run binding adapter uses acquire/connectSession/closeS
 
 ## Development website and usage reporting
 The same Worker serves /, /support, /privacy and /terms as noindex private-development preview pages. Privacy and use restrictions are explicitly draft, not final legal policies; support contact and deletion procedure need owner review. No registration, checkout or published claims. Admin settings GET/PUT includes aggregate UTC day read attempts, active readers, browser reserved milliseconds, unresolved/halt state. Provider billed values intentionally null until actual provider reconciliation; reserved slot time is not a bill. The local-only CI harness exercises the real Durable Object reservation lock and uncertain closure, without calling Cloudflare Browser Run. Never deploy the test configuration.
+
+## Real local Chromium verification
+CI includes a real Chromium CDP session against a fixed in-memory HTML fixture whose JavaScript modifies its DOM. All page requests intercepted; DNS disabled for the browser. The Cloudflare binding is a local test adapter, not provider evidence. No live provider calls or charges. OAuth securitySchemes declared per MCP tool; actual ChatGPT OAuth client compatibility remains unverified. Official reference: https://developers.openai.com/plugins/build/auth .
