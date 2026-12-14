@@ -95,6 +95,7 @@ import com.example.ui.components.ApprovalBottomSheet
 import com.example.ui.screens.ActivityScreen
 import com.example.ui.screens.AutomationScreen
 import com.example.ui.screens.ChatCommandPanel
+import com.example.ui.screens.PersonalTasksPanel
 import com.example.ui.screens.ConnectionScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.StatusReadyBgDark
@@ -126,6 +127,8 @@ fun RevaBrowserScreen(
   val chatResult by viewModel.chatResult.collectAsStateWithLifecycle()
   val chatError by viewModel.chatError.collectAsStateWithLifecycle()
   val chatDraft by viewModel.chatDraft.collectAsStateWithLifecycle()
+  val planProgress by viewModel.planProgress.collectAsStateWithLifecycle()
+  val savedWorkflows by viewModel.savedWorkflows.collectAsStateWithLifecycle()
   val engineBusy = isActionBusy || phase != com.example.engine.CoordinatorPhase.IDLE || executionState is ExecutionState.Running || executionState is ExecutionState.Loading
   val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
   val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
@@ -338,11 +341,19 @@ fun RevaBrowserScreen(
                 )
               }
               RevaTab.AUTOMATION -> {
+                PersonalTasksPanel(
+                  busy = engineBusy,
+                  saved = savedWorkflows,
+                  onStage = viewModel::stageTemplate,
+                  onSave = viewModel::saveWorkflow,
+                  onRemove = viewModel::removeWorkflow,
+                )
                 ChatCommandPanel(
                   busy = engineBusy,
                   result = chatResult,
                   error = chatError,
                   draft = chatDraft,
+                  progress = planProgress,
                   onDraftChange = viewModel::updateChatDraft,
                   onImport = viewModel::importChatDraft,
                   onExecute = viewModel::executeChatCommand,

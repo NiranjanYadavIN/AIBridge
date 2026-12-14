@@ -13,6 +13,9 @@ import com.example.engine.CoordinatorPhase
 import com.example.engine.LocalPageTarget
 import com.example.engine.LocalWebViewBridge
 import com.example.engine.PendingApproval
+import com.example.engine.PersonalPlan
+import com.example.engine.PersonalTemplate
+import com.example.engine.SavedPersonalWorkflow
 import com.example.engine.RevaBridgeRuntime
 import com.example.engine.SessionSnapshot
 import com.example.protocol.CommandAction
@@ -93,17 +96,39 @@ class RevaBrowserViewModel(
   private val _chatError = MutableStateFlow<String?>(null)
   val chatError: StateFlow<String?> = _chatError.asStateFlow()
   private var chatRequestId: String? = null
+  private var planStopRequested = false
+  private var stagedWorkflow: PersonalTemplate? = null
+  private val _planProgress = MutableStateFlow<String?>(null)
+  val planProgress: StateFlow<String?> = _planProgress.asStateFlow()
+  val savedWorkflows: StateFlow<List<SavedPersonalWorkflow>> =
+    runtime?.personalWorkflows?.saved ?: MutableStateFlow(emptyList<SavedPersonalWorkflow>()).asStateFlow()
+
+  fun stageTemplate(template: PersonalTemplate) {
+    if (isChatImportBusy() || (template == PersonalTemplate.PUBLIC_READ && !BuildConfig.CONNECTED_MODE)) return
+    importChatDraft(template.plan())
+    stagedWorkflow = template
+  }
+
+  fun saveWorkflow(template: PersonalTemplate) {
+    if (!isChatImportBusy() && (template != PersonalTemplate.PUBLIC_READ || BuildConfig.CONNECTED_MODE))
+      runtime?.personalWorkflows?.save(template)
+  }
+
+  fun removeWorkflow(template: PersonalTemplate) {
+    if (!isChatImportBusy()) runtime?.personalWorkflows?.remove(template)
+  }
   private val _chatDraft = MutableStateFlow("")
   val chatDraft: StateFlow<String> = _chatDraft.asStateFlow()
 
   fun updateChatDraft(raw: String) {
     if (isChatImportBusy()) return
-    if (raw.length <= CommandValidator.MAX_JSON_BYTES &&
-      raw.toByteArray(Charsets.UTF_8).size <= CommandValidator.MAX_JSON_BYTES) {
+    if (raw.length <= PersonalPlan.MAX_PLAN_BYTES &&
+      raw.toByteArray(Charsets.UTF_8).size <= PersonalPlan.MAX_PLAN_BYTES) {
+      if (raw != _chatDraft.value) stagedWorkflow = null
       _chatDraft.value = raw
       _chatError.value = null
     } else {
-      _chatError.value = "Command exceeds 16 KiB."
+      _chatError.value = "Command or plan exceeds 32 KiB."
     }
   }
 
@@ -116,21 +141,16 @@ class RevaBrowserViewModel(
       return
     }
     selectTab(RevaTab.AUTOMATION)
+    stagedWorkflow = null
     // Only stage validated JSON; never execute or approve from share/clipboard.
-    if (raw == null || raw.length > CommandValidator.MAX_JSON_BYTES) {
-      _chatDraft.value = ""
-      _chatError.value = "Share or copy one JSON command, up to 16 KiB."
-      return
-    }
-    val validated = CommandValidator.validateJson(raw, CommandSource.CHAT_IMPORT, "Untrusted text import")
-    when (validated) {
-      is CommandValidationResult.Valid -> {
-        _chatDraft.value = raw
+    when (val validated = PersonalPlan.validate(raw)) {
+      is PersonalPlan.Validation.Valid -> {
+        _chatDraft.value = raw.orEmpty()
         _chatError.value = null
       }
-      is CommandValidationResult.Invalid -> {
+      is PersonalPlan.Validation.Invalid -> {
         _chatDraft.value = ""
-        _chatError.value = "${validated.code.wireName}: ${validated.message}"
+        _chatError.value = validated.message
       }
     }
   }
@@ -462,29 +482,46 @@ class RevaBrowserViewModel(
       _executionState.value is ExecutionState.Running || _executionState.value is ExecutionState.Loading) return
     _chatResult.value = null
     _chatError.value = null
-    val validated = CommandValidator.validateJson(raw, CommandSource.CHAT_IMPORT, "User-reviewed text command (not a live AI connection)")
-    if (validated is CommandValidationResult.Invalid) {
-      _chatError.value = "${validated.code.wireName}: ${validated.message}"
+    val validated = PersonalPlan.validate(raw)
+    if (validated is PersonalPlan.Validation.Invalid) {
+      _chatError.value = validated.message
       return
     }
-    val request = (validated as CommandValidationResult.Valid).request
+    val plan = validated as PersonalPlan.Validation.Valid
+    val workflow = stagedWorkflow.takeIf { raw == _chatDraft.value }
+    stagedWorkflow = null
+    planStopRequested = false
     _isActionBusy.value = true
-    chatRequestId = request.requestId
     loadMode = LoadMode.ENGINE_MANAGED
     viewModelScope.launch {
       try {
-        val response = rt.coordinator.executeCommand(request, requiresForeground = true, scopeForCountdown = viewModelScope)
-        _chatResult.value = response.toJsonObject().toString(2)
-        _localTarget.value = rt.webExecutor.currentTarget()
-        if (request.action == CommandAction.RUN_TEST && response.status == CommandStatus.SUCCEEDED) {
-          val result = response.result
-          val title = result?.optString("title").orEmpty()
-          val code = result?.optString("code").orEmpty()
-          // The diagnostic card must never show an earlier page's code.
-          _executionState.value = if (title.isNotBlank() && code.matches(Regex("[A-Z0-9]{8}")))
-            ExecutionState.Success(title, code) else ExecutionState.Ready
-        } else {
-          _executionState.value = ExecutionState.Ready
+        val outcome = PersonalPlan.run(
+          requests = plan.requests,
+          shouldStop = { planStopRequested || !rt.coordinator.isForeground() },
+          execute = { request ->
+            rt.coordinator.executeCommand(request, requiresForeground = true, scopeForCountdown = viewModelScope)
+          },
+          onStep = { index, request ->
+            chatRequestId = request.requestId
+            _planProgress.value = "Step ${index + 1} of ${plan.requests.size}: ${request.action.wireName}"
+          },
+          onResponse = { response ->
+            _localTarget.value = rt.webExecutor.currentTarget()
+            if (response.action == CommandAction.RUN_TEST && response.status == CommandStatus.SUCCEEDED) {
+              val title = response.result?.optString("title").orEmpty()
+              val code = response.result?.optString("code").orEmpty()
+              _executionState.value = if (title.isNotBlank() && code.matches(Regex("[A-Z0-9]{8}")))
+                ExecutionState.Success(title, code) else ExecutionState.Ready
+            } else {
+              _executionState.value = ExecutionState.Ready
+            }
+          },
+        )
+        if (outcome.status == "EXPIRED") rt.webExecutor.cancelCurrentWork(ErrorCode.EXPIRED, "Plan deadline reached.")
+        _chatResult.value = if (!plan.isPlan && outcome.responses.size == 1)
+          outcome.responses.single().toJsonObject().toString(2) else outcome.json().toString(2)
+        if (outcome.status == "SUCCEEDED" && workflow != null) {
+          outcome.responses.lastOrNull()?.let { rt.personalWorkflows.record(workflow, it) }
         }
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -492,6 +529,7 @@ class RevaBrowserViewModel(
         _chatError.value = "Execution interrupted. Check the page before retrying."
       } finally {
         chatRequestId = null
+        _planProgress.value = null
         if (loadMode == LoadMode.ENGINE_MANAGED) loadMode = LoadMode.NONE
         _isActionBusy.value = false
       }
@@ -499,6 +537,7 @@ class RevaBrowserViewModel(
   }
 
   fun stopChatCommand() {
+    planStopRequested = true
     val id = chatRequestId ?: return
     runtime?.coordinator?.cancelRequestById(id, ErrorCode.CANCELLED, "Stopped by user.")
   }
@@ -547,6 +586,7 @@ class RevaBrowserViewModel(
   }
 
   fun onToggleSession(enable: Boolean) {
+    if (!enable) stopChatCommand()
     val rt = runtime ?: return
     if (enable) {
       rt.sessionManager.enableSession()
@@ -582,6 +622,7 @@ class RevaBrowserViewModel(
   }
 
   fun onStopAndRevoke() {
+    stopChatCommand()
     val rt = runtime ?: return
     sessionTickJob?.cancel()
     viewModelScope.launch {
@@ -614,6 +655,7 @@ class RevaBrowserViewModel(
   }
 
   fun onAppBackgrounded() {
+    planStopRequested = true
     runtime?.coordinator?.setForeground(false)
     runtime?.relayTransport?.onAppBackgrounded()
   }

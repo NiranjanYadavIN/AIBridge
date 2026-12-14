@@ -26,6 +26,7 @@ class RevaBridgeRuntime private constructor(
   val runtimeScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   val sessionManager: SessionManager = SessionManager(clock)
   val historyStore: ActivityHistoryStore = ActivityHistoryStore(clock)
+  val personalWorkflows = PersonalWorkflowStore(appContext)
   val webExecutor: WebExecutor = WebExecutor()
   val coordinator: ExecutionCoordinator = ExecutionCoordinator(
     webExecutor = webExecutor,
