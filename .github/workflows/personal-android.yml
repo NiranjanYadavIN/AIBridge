@@ -28,10 +28,15 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Android SDK command-line tools
+        uses: android-actions/setup-android@v4
       - name: Android SDK and wrapper
         shell: bash
         run: |
+          set -euo pipefail
           chmod +x gradlew
+          command -v sdkmanager
+          sdkmanager --version
           sdkmanager --install 'platforms;android-36' 'platforms;android-36.1' 'build-tools;36.0.0' 'platform-tools'
           java -version
           ./gradlew --version
