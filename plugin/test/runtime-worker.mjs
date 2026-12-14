@@ -1,0 +1,20 @@
+// LOCAL TEST ENTRY ONLY. Never deploy this configuration; production main is src/index.mjs.
+import {extractHtml} from "../src/lite.mjs";
+import {quotaCall} from "../src/ledger.mjs";
+import {handleMcp} from "../src/mcp.mjs";
+export {QuotaLedger} from "../src/ledger.mjs";
+const a="a".repeat(64),b="b".repeat(64);
+export default {async fetch(request,env){
+  const path=new URL(request.url).pathname;
+  if(path==="/ready")return new Response("ready");
+  if(path==="/parse"){
+    const html="<title>Owner fixture</title>"+Array.from({length:21},(_,i)=>"<h2>Heading "+(i+1)+"</h2>").join("")+"<p>Actual static text.</p><a href='/other'>Other</a>";
+    return Response.json(await extractHtml(new TextEncoder().encode(html),"https://owner-domain.com/page",["title","headings","text","links"]));
+  }
+  if(path==="/quota"){
+    const p=new URL(request.url).searchParams.get("p")==="b"?b:a;
+    try{return Response.json(await quotaCall(env,request.method==="POST"?"reserve":"status",p,1));}catch(e){return Response.json({code:e.code},{status:409});}
+  }
+  if(path==="/mcp"&&request.method==="POST")return handleMcp(request,env,b,await request.json());
+  return new Response(null,{status:404});
+}};

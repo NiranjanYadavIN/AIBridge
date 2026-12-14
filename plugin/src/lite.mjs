@@ -11,11 +11,11 @@ const clean=s=>s.replace(/\s+/gu," ").trim();
 // Worker runtime parser; no browser/JS evaluation. Text is static markup, not rendered visibility.
 export async function extractHtml(bytes,url,fields,Rewriter=globalThis.HTMLRewriter){
   if(!Rewriter)throw new BridgeError("PARSER_UNAVAILABLE","HTML parser unavailable.");
-  let title="",text="",headings=[],links=[],truncated=false;
+  let title="",text="",headings=[],links=[],truncated=false,currentHeading=null;
   const append=(old,chunk,cap)=>{if(old.length+chunk.length>cap)truncated=true;return (old+chunk).slice(0,cap);};
   const rw=new Rewriter();
   if(fields.includes("title"))rw.on("title",{text(t){title=append(title,t.text,512);}});
-  if(fields.includes("headings"))rw.on("h1,h2,h3",{element(e){if(headings.length>=20){truncated=true;return;}const row={level:e.tagName,text:""};headings.push(row);},text(t){const row=headings.at(-1);if(row&&headings.length<=20)row.text=append(row.text,t.text,200);}});
+  if(fields.includes("headings"))rw.on("h1,h2,h3",{element(e){currentHeading=null;if(headings.length>=20){truncated=true;return;}const row={level:e.tagName,text:""};headings.push(row);currentHeading=row;},text(t){if(currentHeading)currentHeading.text=append(currentHeading.text,t.text,200);}});
   if(fields.includes("text"))rw.on("p,li",{text(t){text=append(text,t.text+(t.lastInTextNode?" ":""),LIMITS.maxText);}});
   if(fields.includes("links"))rw.on("a[href]",{element(e){if(links.length>=20){truncated=true;return;}try{const u=new URL(e.getAttribute("href"),url);if(u.origin===new URL(url).origin){const href=exactHttps(u.href);if(!links.includes(href))links.push(href);}}catch{}}});
   // Consume the transform so all callbacks run. Source already bounded.

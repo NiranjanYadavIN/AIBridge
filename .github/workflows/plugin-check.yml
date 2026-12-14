@@ -22,3 +22,18 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm test
+      - name: Local Workers runtime integration (no deployment)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          npx --yes --package wrangler@4.173.1 wrangler dev --config wrangler.test.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to "$(mktemp -d)" > /tmp/aibridge-worker.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true; cat /tmp/aibridge-worker.log' EXIT
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8787/ready >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$worker_pid" 2>/dev/null; then exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/ready
+          node test/runtime-smoke.mjs

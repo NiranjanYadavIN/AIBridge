@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+const origin="http://127.0.0.1:8787";
+const get=async(path,init)=>await fetch(origin+path,init);
+const parsed=await (await get("/parse")).json();
+assert.equal(parsed.data.title,"Owner fixture");assert.equal(parsed.data.headings.length,20);assert.equal(parsed.data.headings[19].text,"Heading 20");assert.equal(parsed.data.text,"Actual static text.");assert.deepEqual(parsed.data.links,["https://owner-domain.com/other"]);assert.equal(parsed.truncated,true);
+const results=await Promise.all(Array.from({length:60},()=>get("/quota",{method:"POST"})));
+assert.equal(results.filter(r=>r.ok).length,50);assert.equal(results.filter(r=>r.status===409).length,10);
+assert.equal((await (await get("/quota")).json()).remainingReads,0);
+assert.equal((await (await get("/quota?p=b")).json()).remainingReads,50);
+const rpc=async(body)=>{const r=await get("/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2025-06-18"},body:JSON.stringify(body)});assert.equal(r.status,200);return r.json();};
+const init=await rpc({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"local-smoke",version:"1"}}});
+assert.equal(init.result.serverInfo.name,"aibridge");
+const list=await rpc({jsonrpc:"2.0",id:2,method:"tools/list"});assert.equal(list.result.tools.length,3);
+const usage=await rpc({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"usage_status",arguments:{}}});
+assert.equal(usage.result.structuredContent.remainingReads,50);
+console.log("PASS: real local Worker HTMLRewriter, Durable Object concurrent reservation, MCP HTTP initialize/list/usage");
