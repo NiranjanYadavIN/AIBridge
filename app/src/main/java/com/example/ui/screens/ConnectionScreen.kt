@@ -63,7 +63,7 @@ fun ConnectionScreen(
       title = { Text("Confirm relay origin") },
       text = {
         Text(
-          "Pair RevaBridge with this HTTPS relay origin?\n\n${pendingConfirmOrigin}\n\nYour device credential will be encrypted using Android Keystore and scoped solely to this relay."
+          "Pair AIBridge with this HTTPS relay origin?\n\n${pendingConfirmOrigin}\n\nYour device credential will be encrypted using Android Keystore and scoped solely to this relay."
         )
       },
       confirmButton = {

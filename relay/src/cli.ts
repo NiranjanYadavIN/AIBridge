@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import crypto from 'node:crypto';
-import readline from 'node:readline';
 import { CommandAction, FIXTURE_FIELDS, FIXTURE_TARGETS } from './protocol.js';
 
 export interface CliOptions {
@@ -71,26 +70,10 @@ export function parseCliArgs(argv: string[]): { command: string; opts: CliOption
   return { command, opts };
 }
 
-async function promptHiddenSecret(promptLabel: string): Promise<string> {
-  if (!process.stdin.isTTY) {
-    throw new Error(`Missing secret environment variable for ${promptLabel} in non-interactive mode.`);
-  }
-  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    const answer = await new Promise<string>((resolve) => {
-      rl.question(`${promptLabel}: `, (val) => resolve(val.trim()));
-    });
-    if (!answer) throw new Error(`Empty secret for ${promptLabel}.`);
-    return answer;
-  } finally {
-    rl.close();
-  }
-}
-
 async function resolveSecret(envVar: 'RELAY_ADMIN_SECRET' | 'RELAY_CONTROLLER_SECRET'): Promise<string> {
   const existing = process.env[envVar]?.trim();
   if (existing) return existing;
-  return promptHiddenSecret(`Enter ${envVar}`);
+  throw new Error(`Set ${envVar} in your private environment before invoking the CLI.`);
 }
 
 function normalizeBaseUrl(raw: string): string {

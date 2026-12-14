@@ -39,7 +39,7 @@ class RevaBrowserScreenTest {
   val composeTestRule = createComposeRule()
 
   @Test
-  fun `displays RevaBridge home screen, runs diagnostic test, and navigates tabs cleanly`() {
+  fun `displays AIBridge home screen, runs diagnostic test, and navigates tabs cleanly`() {
     val vm = RevaBrowserViewModel()
     var jsCallback: ((String?) -> Unit)? = null
 
@@ -50,8 +50,8 @@ class RevaBrowserScreenTest {
     }
 
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("top_bar_title").assertIsDisplayed().assertTextContains("RevaBridge")
-    val expectedBadge = if (BuildConfig.CONNECTED_MODE) "Connected" else "Offline"
+    composeTestRule.onNodeWithTag("top_bar_title").assertIsDisplayed().assertTextContains("AIBridge")
+    val expectedBadge = if (BuildConfig.CONNECTED_MODE) "Network capable" else "Offline"
     composeTestRule.onNodeWithTag("poc_label").assertIsDisplayed().assertTextContains(expectedBadge)
     composeTestRule.onNodeWithTag("webview_container").assertIsDisplayed()
     composeTestRule.onNodeWithTag("native_result_card").performScrollTo().assertIsDisplayed()
@@ -108,7 +108,7 @@ class RevaBrowserScreenTest {
 
     composeTestRule.onNodeWithTag("nav_tab_settings").performClick()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("2.0.0 (code 2)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("3.0.0 (code 3)").assertIsDisplayed()
   }
 
   @Test

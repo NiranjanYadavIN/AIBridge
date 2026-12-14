@@ -1,0 +1,28 @@
+test_diagnostic_live_and_fresh (test_worker.RealBrowserTests.test_diagnostic_live_and_fresh) ... Actual DOM diagnostic: {'title': 'RevaBrowser Test', 'code': 'LZHL7SFP'} {'title': 'RevaBrowser Test', 'code': 'IVSQV1XK'}
+ok
+test_increment_reset_and_fill (test_worker.RealBrowserTests.test_increment_reset_and_fill) ... Actual DOM counter/readback: {'field': 'counter', 'value': '3'} {'field': 'input', 'value': 'AIBridge da78c34aadd7'}
+ok
+test_new_job_is_isolated (test_worker.RealBrowserTests.test_new_job_is_isolated) ... ok
+test_reject_arbitrary_target (test_worker.ValidationTests.test_reject_arbitrary_target) ... ok
+test_reject_control_characters (test_worker.ValidationTests.test_reject_control_characters) ... ok
+test_reject_external_url (test_worker.ValidationTests.test_reject_external_url) ... ok
+test_reject_more_than_eight (test_worker.ValidationTests.test_reject_more_than_eight) ... ok
+test_reject_more_than_five_navigations (test_worker.ValidationTests.test_reject_more_than_five_navigations) ... ok
+test_reject_oversize (test_worker.ValidationTests.test_reject_oversize) ... ok
+test_reject_unknown_args (test_worker.ValidationTests.test_reject_unknown_args) ... ok
+test_reject_unknown_fields (test_worker.ValidationTests.test_reject_unknown_fields) ... ok
+test_require_open_fixture (test_worker.ValidationTests.test_require_open_fixture) ... ok
+test_cancel_queued_not_running (test_job_store.StoreTests.test_cancel_queued_not_running) ... ok
+test_daily_cap (test_job_store.StoreTests.test_daily_cap) ... ok
+test_idempotent_conflict (test_job_store.StoreTests.test_idempotent_conflict) ... ok
+test_one_active_and_restart (test_job_store.StoreTests.test_one_active_and_restart) ... ok
+test_queue_limit (test_job_store.StoreTests.test_queue_limit) ... ok
+test_recover_holds_until_termination (test_job_store.StoreTests.test_recover_holds_until_termination) ... ok
+test_stale_lease_cannot_settle (test_job_store.StoreTests.test_stale_lease_cannot_settle) ... ok
+test_terminal_immutable (test_job_store.StoreTests.test_terminal_immutable) ... ok
+test_unverified_termination_holds_reservation (test_job_store.StoreTests.test_unverified_termination_holds_reservation) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 5.139s
+
+OK

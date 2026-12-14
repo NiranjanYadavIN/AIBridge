@@ -58,7 +58,6 @@ class RevaBrowserViewModel(
   private enum class LoadMode {
     NONE,
     INITIAL_LOAD,
-    SILENT_RELOAD,
     TEST_RUN,
     ENGINE_MANAGED,
   }
@@ -88,6 +87,12 @@ class RevaBrowserViewModel(
 
   private val _pairingInlineError = MutableStateFlow<String?>(null)
   val pairingInlineError: StateFlow<String?> = _pairingInlineError.asStateFlow()
+
+  private val _chatResult = MutableStateFlow<String?>(null)
+  val chatResult: StateFlow<String?> = _chatResult.asStateFlow()
+  private val _chatError = MutableStateFlow<String?>(null)
+  val chatError: StateFlow<String?> = _chatError.asStateFlow()
+  private var chatRequestId: String? = null
 
   private val _isActionBusy = MutableStateFlow(false)
   val isActionBusy: StateFlow<Boolean> = _isActionBusy.asStateFlow()
@@ -178,11 +183,9 @@ class RevaBrowserViewModel(
       }
     )
 
-    if (_executionState.value is ExecutionState.Success) {
-      startSilentReload()
-    } else {
-      startInitialLoad()
-    }
+    // A newly attached WebView creates a new random code. Never display the old
+    // success result next to the new DOM. Require an explicit new test.
+    startInitialLoad()
   }
 
   fun unbindWebViewBridge() {
@@ -210,21 +213,21 @@ class RevaBrowserViewModel(
     loadMode = LoadMode.INITIAL_LOAD
     mainFrameErrorForRun = null
     _executionState.value = ExecutionState.Loading
-    loader(UrlAllowlist.APPROVED_TEST_URL)
-  }
-
-  private fun startSilentReload() {
-    val loader = loadUrlCallback ?: return
-    cancelTimeout()
-    currentExecutionId += 1L
-    loadMode = LoadMode.SILENT_RELOAD
-    mainFrameErrorForRun = null
+    val id = currentExecutionId
+    timeoutJob = viewModelScope.launch {
+      delay(executionTimeoutMs)
+      if (loadMode == LoadMode.INITIAL_LOAD && currentExecutionId == id) {
+        loadMode = LoadMode.NONE
+        currentExecutionId += 1
+        _executionState.value = ExecutionState.Error("Local page did not load. Run test to retry.")
+      }
+    }
     loader(UrlAllowlist.APPROVED_TEST_URL)
   }
 
   fun onRunTestClicked() {
     val current = _executionState.value
-    if (current is ExecutionState.Running || current is ExecutionState.Loading) {
+    if (_isActionBusy.value || current is ExecutionState.Running || current is ExecutionState.Loading) {
       return
     }
     if (runtime?.coordinator?.phase?.value != null &&
@@ -272,8 +275,7 @@ class RevaBrowserViewModel(
     val activeMode = loadMode
     if (
       activeMode == LoadMode.TEST_RUN ||
-      activeMode == LoadMode.INITIAL_LOAD ||
-      activeMode == LoadMode.SILENT_RELOAD
+      activeMode == LoadMode.INITIAL_LOAD
     ) {
       cancelTimeout()
       currentExecutionId += 1L
@@ -329,11 +331,9 @@ class RevaBrowserViewModel(
 
     when (activeMode) {
       LoadMode.INITIAL_LOAD -> {
+        cancelTimeout()
         loadMode = LoadMode.NONE
         _executionState.value = ExecutionState.Ready
-      }
-      LoadMode.SILENT_RELOAD -> {
-        loadMode = LoadMode.NONE
       }
       LoadMode.TEST_RUN -> {
         val evaluator = evaluateJsCallback
@@ -413,9 +413,66 @@ class RevaBrowserViewModel(
     activeRunRequestId = ""
   }
 
+  // Pasted JSON is untrusted. Only the existing allowlisted command schema is accepted.
+  // The coordinator shows its own exact-payload approval before touching the DOM.
+  fun executeChatCommand(raw: String) {
+    val rt = runtime ?: return
+    if (_isActionBusy.value || rt.coordinator.phase.value != CoordinatorPhase.IDLE ||
+      _executionState.value is ExecutionState.Running || _executionState.value is ExecutionState.Loading) return
+    _chatResult.value = null
+    _chatError.value = null
+    val validated = CommandValidator.validateJson(raw, CommandSource.CHAT_IMPORT, "User-pasted command (not a live AI connection)")
+    if (validated is CommandValidationResult.Invalid) {
+      _chatError.value = "${validated.code.wireName}: ${validated.message}"
+      return
+    }
+    val request = (validated as CommandValidationResult.Valid).request
+    _isActionBusy.value = true
+    chatRequestId = request.requestId
+    loadMode = LoadMode.ENGINE_MANAGED
+    viewModelScope.launch {
+      try {
+        val response = rt.coordinator.executeCommand(request, requiresForeground = true, scopeForCountdown = viewModelScope)
+        _chatResult.value = response.toJsonObject().toString(2)
+        _localTarget.value = rt.webExecutor.currentTarget()
+        if (request.action == CommandAction.RUN_TEST && response.status == CommandStatus.SUCCEEDED) {
+          val result = response.result
+          val title = result?.optString("title").orEmpty()
+          val code = result?.optString("code").orEmpty()
+          // The diagnostic card must never show an earlier page's code.
+          _executionState.value = if (title.isNotBlank() && code.matches(Regex("[A-Z0-9]{8}")))
+            ExecutionState.Success(title, code) else ExecutionState.Ready
+        } else {
+          _executionState.value = ExecutionState.Ready
+        }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        _chatError.value = "Execution interrupted. Check the page before retrying."
+      } finally {
+        chatRequestId = null
+        if (loadMode == LoadMode.ENGINE_MANAGED) loadMode = LoadMode.NONE
+        _isActionBusy.value = false
+      }
+    }
+  }
+
+  fun stopChatCommand() {
+    val id = chatRequestId ?: return
+    runtime?.coordinator?.cancelRequestById(id, ErrorCode.CANCELLED, "Stopped by user.")
+  }
+
+  fun clearChatResult() {
+    if (!_isActionBusy.value) {
+      _chatResult.value = null
+      _chatError.value = null
+    }
+  }
+
   fun executeManualEngineAction(action: CommandAction, args: CommandArgs = CommandArgs.Empty) {
     val rt = runtime ?: return
-    if (_isActionBusy.value) return
+    if (_isActionBusy.value || rt.coordinator.phase.value != CoordinatorPhase.IDLE ||
+      _executionState.value is ExecutionState.Running || _executionState.value is ExecutionState.Loading) return
     val reqId = UUID.randomUUID().toString()
     val rawJson = CommandValidator.buildRequestJson(reqId, action, args)
     val validation = CommandValidator.validateJson(

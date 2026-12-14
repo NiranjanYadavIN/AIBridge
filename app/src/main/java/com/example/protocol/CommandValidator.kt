@@ -42,7 +42,11 @@ object CommandValidator {
     }
 
     val obj = try {
-      val parsed = JSONTokener(rawJson).nextValue()
+      val tokener = JSONTokener(rawJson)
+      val parsed = tokener.nextValue()
+      if (tokener.nextClean() != '\u0000') {
+        return CommandValidationResult.Invalid(ErrorCode.INVALID_REQUEST, "Unexpected trailing content.")
+      }
       parsed as? JSONObject
         ?: return CommandValidationResult.Invalid(ErrorCode.INVALID_REQUEST, "Command must be a JSON object.")
     } catch (_: JSONException) {

@@ -12,6 +12,7 @@ import com.example.engine.WebExecutionOutcome
 import com.example.protocol.ErrorCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -95,7 +96,7 @@ class AndroidPublicDemoRunner(
       WebExecutionOutcome.Failed(ErrorCode.TIMEOUT, "Public demo timed out after ${timeoutMs / 1000}s.")
     } finally {
       shortLivedWebView?.let { wv ->
-        withContext(Dispatchers.Main.immediate) {
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
           IsolatedWebViewConfigurator.destroy(wv)
         }
       }

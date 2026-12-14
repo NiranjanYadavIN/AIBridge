@@ -17,6 +17,7 @@ enum class CommandAction(val wireName: String) {
 
 enum class CommandSource(val label: String) {
   MANUAL("Manual"),
+  CHAT_IMPORT("Chat command (pasted)"),
   LOCAL_CONTROLLER("Controller"),
   RELAY("Relay"),
 }

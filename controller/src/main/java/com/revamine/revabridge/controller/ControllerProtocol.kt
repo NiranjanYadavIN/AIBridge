@@ -41,7 +41,7 @@ object ControllerProtocol {
       return ParsedControllerResponse(
         status = "NO_RESPONSE",
         requestIdMatches = false,
-        summary = "No response JSON returned from RevaBridge.",
+        summary = "No response JSON returned from AIBridge.",
         prettyJson = "",
       )
     }

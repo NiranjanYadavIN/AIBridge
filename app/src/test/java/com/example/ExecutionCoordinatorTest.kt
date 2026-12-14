@@ -233,4 +233,74 @@ class ExecutionCoordinatorTest {
     assertEquals(CommandStatus.EXPIRED, timeoutResp.status)
     assertEquals(ErrorCode.TIMEOUT, timeoutResp.error?.code)
   }
+  @Test
+  fun `background immediately after approval cannot be resurrected by resume`() = runTest {
+    val (_, _, coordinator) = setupCoordinator()
+    val request = makeReq(CommandAction.RUN_TEST)
+    val deferred = async { coordinator.executeCommand(request) }
+    runCurrent()
+    assertTrue(coordinator.approvePending(request.requestId, request.payloadHash))
+    assertFalse(coordinator.approvePending(request.requestId, request.payloadHash))
+    coordinator.setForeground(false)
+    coordinator.setForeground(true)
+    val response = deferred.await()
+    assertEquals(CommandStatus.CANCELLED, response.status)
+    assertEquals(ErrorCode.NOT_FOREGROUND, response.error?.code)
+  }
+
+  @Test
+  fun `cancel invalidates pending JavaScript result even before a new generation starts`() = runTest {
+    val (_, executor, _) = setupCoordinator()
+    var jsCallback: ((String?) -> Unit)? = null
+    executor.bindLocalBridge(object : LocalWebViewBridge {
+      override val instanceId = 99L
+      override fun currentUrl(): String? = UrlAllowlist.APPROVED_FIXTURE_URL
+      override fun loadUrl(url: String) {}
+      override fun stopLoading() {}
+      override fun evaluateJavascript(script: String, callback: (String?) -> Unit) {
+        jsCallback = callback
+      }
+    })
+    val deferred = async {
+      executor.execute(CommandAction.READ_FIXTURE, CommandArgs.ReadFixture(FixtureField.COUNTER), false)
+    }
+    runCurrent()
+    assertTrue(jsCallback != null)
+    executor.cancelCurrentWork()
+    jsCallback?.invoke(JSONObject.quote(JSONObject().put("exists", true).put("value", "3").toString()))
+    val result = deferred.await()
+    assertTrue(result is com.example.engine.WebExecutionOutcome.Failed)
+    assertEquals(ErrorCode.CANCELLED, (result as com.example.engine.WebExecutionOutcome.Failed).code)
+  }
+  @Test
+  fun `pasted command uses explicit approval even without relay session`() = runTest {
+    val (_, _, coordinator) = setupCoordinator()
+    coordinator.onUserStoppedSession()
+    val req = makeReq(CommandAction.RUN_TEST, source = CommandSource.CHAT_IMPORT)
+    val response = async { coordinator.executeCommand(req, scopeForCountdown = this) }
+    runCurrent()
+    val pending = requireNotNull(coordinator.pendingApproval.value)
+    assertEquals(req.requestId, pending.requestId)
+    coordinator.denyPending(req.requestId)
+    runCurrent()
+    assertEquals(CommandStatus.DENIED, response.await().status)
+  }
+
+  @Test
+  fun `pasted command cannot execute in background`() = runTest {
+    val (_, _, coordinator) = setupCoordinator()
+    coordinator.setForeground(false)
+    val req = makeReq(CommandAction.RUN_TEST, source = CommandSource.CHAT_IMPORT)
+    val response = coordinator.executeCommand(req)
+    assertEquals(CommandStatus.CANCELLED, response.status)
+    assertEquals(ErrorCode.NOT_FOREGROUND, response.error?.code)
+  }
+
+  @Test
+  fun `pasted JSON rejects trailing payload`() {
+    val json = CommandValidator.buildRequestJson(UUID.randomUUID().toString(), CommandAction.RUN_TEST)
+    val invalid = CommandValidator.validateJson(json + "{}", CommandSource.CHAT_IMPORT, "test")
+    assertTrue(invalid is CommandValidationResult.Invalid)
+  }
+
 }

@@ -34,7 +34,8 @@ export function createMcpAuthMiddleware(config: McpOidcConfig) {
     const token = extractBearerToken(req);
 
     if (config.publicEnabled) {
-      if (!jwks || !config.issuer || !config.audience || !config.authorizedDeviceId) {
+      if (!jwks || !config.issuer || !config.audience || !config.authorizedDeviceId ||
+          !config.authorizedSubject || !config.requiredScope) {
         res.status(503).json({
           error: {
             code: 'UNAUTHORIZED',

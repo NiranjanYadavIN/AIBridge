@@ -17,3 +17,12 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Local development worker
+__pycache__/
+.venv/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+node_modules/
+dist/

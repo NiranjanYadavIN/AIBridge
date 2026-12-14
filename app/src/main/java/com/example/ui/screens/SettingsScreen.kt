@@ -75,7 +75,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
-          text = "About RevaBridge",
+          text = "About AIBridge",
           style = MaterialTheme.typography.titleMedium,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)

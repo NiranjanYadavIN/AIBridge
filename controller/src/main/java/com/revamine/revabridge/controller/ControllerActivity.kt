@@ -105,8 +105,8 @@ fun ControllerScreen() {
     lastRequestId = reqId
     lastRequestJson = json
     lastResponseJson = ""
-    lastStatus = "Awaiting RevaBridge"
-    lastSummary = "Waiting for owner approval on RevaBridge…"
+    lastStatus = "Awaiting AIBridge"
+    lastSummary = "Waiting for owner approval on AIBridge…"
     requestIdMatch = null
 
     try {
@@ -118,10 +118,10 @@ fun ControllerScreen() {
     } catch (_: SecurityException) {
       lastStatus = "Denied by OS"
       launchError =
-        "Signature permission denied: controller and RevaBridge must share the same debug signing key."
+        "Signature permission denied: controller and AIBridge must share the same debug signing key."
     } catch (e: Exception) {
       lastStatus = "Launch Failed"
-      launchError = e.message ?: "Failed to launch RevaBridge command Activity."
+      launchError = e.message ?: "Failed to launch AIBridge command Activity."
     }
   }
 
@@ -133,7 +133,7 @@ fun ControllerScreen() {
       TopAppBar(
         title = {
           Text(
-            text = "RevaBridge Local Controller",
+            text = "AIBridge Local Controller",
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.testTag("controller_title"),
           )
@@ -173,7 +173,7 @@ fun ControllerScreen() {
               style = MaterialTheme.typography.titleMedium,
             )
             Text(
-              text = "1. Open RevaBridge -> Connection and turn External Session ON.\n2. Tap an action below to send an explicit Intent.\n3. Tap Allow once on RevaBridge to return the live DOM result.",
+              text = "1. Open AIBridge -> Connection and turn External Session ON.\n2. Tap an action below to send an explicit Intent.\n3. Tap Allow once on AIBridge to return the live DOM result.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

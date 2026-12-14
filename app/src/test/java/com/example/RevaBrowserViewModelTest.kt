@@ -168,4 +168,20 @@ class RevaBrowserViewModelTest {
     vm.unbindWebViewBridge()
     assertTrue(vm.executionState.value is ExecutionState.Error)
   }
+  @Test
+  fun `recreated WebView never shows stale successful code for freshly loaded DOM`() = runTest {
+    val vm = RevaBrowserViewModel()
+    var callback: ((String?) -> Unit)? = null
+    vm.bindWebViewBridge(loadUrl = {}, evaluateJavascript = { _, cb -> callback = cb })
+    vm.onPageLoadFinished(UrlAllowlist.APPROVED_TEST_URL)
+    vm.onRunTestClicked()
+    vm.onPageLoadFinished(UrlAllowlist.APPROVED_TEST_URL)
+    callback?.invoke(jsResult("RevaBrowser Test", "ZX89PL12"))
+    assertTrue(vm.executionState.value is ExecutionState.Success)
+    vm.unbindWebViewBridge()
+    vm.bindWebViewBridge(loadUrl = {}, evaluateJavascript = { _, _ -> })
+    assertEquals(ExecutionState.Loading, vm.executionState.value)
+    vm.onPageLoadFinished(UrlAllowlist.APPROVED_TEST_URL)
+    assertEquals(ExecutionState.Ready, vm.executionState.value)
+  }
 }

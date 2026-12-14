@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.flow.first
 import com.example.BuildConfig
 import com.example.engine.CoordinatorPhase
 import com.example.engine.RevaBridgeRuntime
@@ -138,8 +140,9 @@ class DebugCommandActivity : ComponentActivity() {
           runtime = runtime,
           request = request,
           callerPackage = callerPackage,
-          onExecute = {
-            runtime.coordinator.setForeground(true)
+          onExecute = execute@{
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            if (finishedWithResult) return@execute
             val response = runtime.coordinator.executeCommand(
               request = request,
               requiresForeground = true,
@@ -164,7 +167,7 @@ class DebugCommandActivity : ComponentActivity() {
 
   override fun onPause() {
     super.onPause()
-    if (::runtime.isInitialized && !finishedWithResult) {
+    if (::runtime.isInitialized) {
       runtime.coordinator.setForeground(false)
     }
   }
@@ -259,7 +262,7 @@ private fun DebugCommandScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = "RevaBridge",
+              text = "AIBridge",
               style = MaterialTheme.typography.titleLarge,
             )
             Surface(

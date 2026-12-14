@@ -94,6 +94,7 @@ import com.example.protocol.CommandArgs
 import com.example.ui.components.ApprovalBottomSheet
 import com.example.ui.screens.ActivityScreen
 import com.example.ui.screens.AutomationScreen
+import com.example.ui.screens.ChatCommandPanel
 import com.example.ui.screens.ConnectionScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.StatusReadyBgDark
@@ -121,6 +122,10 @@ fun RevaBrowserScreen(
   val isPairing by viewModel.isPairing.collectAsStateWithLifecycle()
   val pairingInlineError by viewModel.pairingInlineError.collectAsStateWithLifecycle()
   val isActionBusy by viewModel.isActionBusy.collectAsStateWithLifecycle()
+  val phase by viewModel.coordinatorPhase.collectAsStateWithLifecycle()
+  val chatResult by viewModel.chatResult.collectAsStateWithLifecycle()
+  val chatError by viewModel.chatError.collectAsStateWithLifecycle()
+  val engineBusy = isActionBusy || phase != com.example.engine.CoordinatorPhase.IDLE || executionState is ExecutionState.Running || executionState is ExecutionState.Loading
   val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
   val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
   val pendingApproval by viewModel.pendingApproval.collectAsStateWithLifecycle()
@@ -322,6 +327,7 @@ fun RevaBrowserScreen(
 
             when (currentTab) {
               RevaTab.HOME -> {
+                Button(onClick = { viewModel.selectTab(RevaTab.AUTOMATION) }, modifier = Modifier.fillMaxWidth()) { Text("Use with ChatGPT") }
                 DiagnosticHomeContent(
                   executionState = executionState,
                   webViewExpanded = webViewExpanded,
@@ -331,11 +337,19 @@ fun RevaBrowserScreen(
                 )
               }
               RevaTab.AUTOMATION -> {
+                ChatCommandPanel(
+                  busy = engineBusy,
+                  result = chatResult,
+                  error = chatError,
+                  onExecute = viewModel::executeChatCommand,
+                  onStop = viewModel::stopChatCommand,
+                  onClear = viewModel::clearChatResult,
+                )
                 AutomationScreen(
                   localTarget = localTarget,
                   fixtureInputText = fixtureInputText,
                   selectedReadField = selectedReadField,
-                  isBusy = isActionBusy,
+                  isBusy = engineBusy,
                   connectedFlavorSupported = BuildConfig.CONNECTED_MODE,
                   lastResult = lastAutomationResult,
                   webViewContent = {

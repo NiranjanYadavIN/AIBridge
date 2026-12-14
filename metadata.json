@@ -1,6 +1,8 @@
 {
-  "name": "RevaBridge",
-  "description": "User-controlled Android web execution companion with isolated local WebView diagnostics, bounded fixture automation, signature-protected local controller, and opt-in authenticated relay/MCP transport.",
+  "name": "AIBridge",
+  "description": "Development build: bounded Android WebView automation and local Chromium fixture reference; consumer cloud and AI integration not yet configured.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

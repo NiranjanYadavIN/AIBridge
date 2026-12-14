@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">RevaBridge</string>
-    <string name="top_bar_title">RevaBridge</string>
+    <string name="app_name">AIBridge</string>
+    <string name="top_bar_title">AIBridge</string>
     <string name="badge_offline">Offline</string>
-    <string name="badge_connected">Connected</string>
+    <string name="badge_connected">Network capable</string>
     <string name="webview_section_label">Local WebView</string>
     <string name="run_test_button">Run test</string>
     <string name="running_test_button">Running test…</string>

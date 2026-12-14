@@ -10,6 +10,10 @@ import com.example.protocol.CommandError
 import com.example.protocol.ErrorCode
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -53,6 +57,7 @@ class WebExecutor(
 
   @Volatile private var activeBridge: LocalWebViewBridge? = null
   @Volatile private var publicDemoRunner: PublicDemoRunner? = null
+  @Volatile private var activePublicJob: Deferred<WebExecutionOutcome>? = null
 
   @Volatile private var activeGenerationId: Long = 0L
   @Volatile private var activeBridgeInstanceId: Long = 0L
@@ -149,6 +154,7 @@ class WebExecutor(
   }
 
   fun cancelCurrentWork(code: ErrorCode = ErrorCode.CANCELLED, message: String = "Execution cancelled.") {
+    activePublicJob?.cancel()
     invalidateActiveLoad(code, message)
     runCatching { activeBridge?.stopLoading() }
   }
@@ -176,7 +182,18 @@ class WebExecutor(
           ErrorCode.NETWORK_UNAVAILABLE,
           "Public demo WebView runner is unavailable.",
         )
-      return runner.fetchFixedPublicDemo(publicDemoTimeoutMs)
+      return coroutineScope {
+        val job = async { runner.fetchFixedPublicDemo(publicDemoTimeoutMs) }
+        activePublicJob = job
+        try {
+          job.await()
+        } catch (e: CancellationException) {
+          if (!job.isCancelled || !kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]!!.isActive) throw e
+          WebExecutionOutcome.Failed(ErrorCode.CANCELLED, "Public read cancelled.")
+        } finally {
+          if (activePublicJob === job) activePublicJob = null
+        }
+      }
     }
 
     val bridge = activeBridge
@@ -394,7 +411,7 @@ class WebExecutor(
   }
 
   private fun invalidateActiveLoad(code: ErrorCode, message: String) {
-    generationCounter.incrementAndGet()
+    activeGenerationId = generationCounter.incrementAndGet()
     activeExpectedUrl = null
     activePageLoadDeferred?.complete(PageLoadSignal.Failed(code, message))
     activePageLoadDeferred = null

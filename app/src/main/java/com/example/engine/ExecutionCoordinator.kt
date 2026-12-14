@@ -136,8 +136,7 @@ class ExecutionCoordinator(
         )
         return false
       }
-      approvalDeferred?.complete(ApprovalDecision.AllowOnce)
-      return true
+      return approvalDeferred?.complete(ApprovalDecision.AllowOnce) == true
     }
   }
 
@@ -186,9 +185,11 @@ class ExecutionCoordinator(
       if (deferred != null && !deferred.isCompleted) {
         deferred.complete(ApprovalDecision.Rejected(status, code, message))
       }
-      if (_phase.value == CoordinatorPhase.RUNNING) {
+      if (activeRequestId != null) {
         activeJobCancelReason = code to message
-        webExecutor.cancelCurrentWork(code, message)
+        if (_phase.value == CoordinatorPhase.RUNNING) {
+          webExecutor.cancelCurrentWork(code, message)
+        }
       }
     }
   }
@@ -249,7 +250,7 @@ class ExecutionCoordinator(
       }
 
       if (request.source != CommandSource.MANUAL) {
-        if (!sessionManager.refreshAndCheckActive()) {
+        if (request.source != CommandSource.CHAT_IMPORT && !sessionManager.refreshAndCheckActive()) {
           return terminalWithoutLock(
             request = request,
             status = CommandStatus.FAILED,
@@ -311,7 +312,7 @@ class ExecutionCoordinator(
           )
         }
 
-        if (!sessionManager.refreshAndCheckActive()) {
+        if (request.source != CommandSource.CHAT_IMPORT && !sessionManager.refreshAndCheckActive()) {
           return finishAndRecord(
             request = request,
             status = CommandStatus.CANCELLED,
@@ -341,6 +342,19 @@ class ExecutionCoordinator(
             startElapsed = startElapsed,
           )
         }
+      }
+
+      // Cancellation can arrive after approval resolves but before execution starts.
+      // A subsequent resume must never resurrect an already cancelled request.
+      activeJobCancelReason?.let { (code, message) ->
+        return finishAndRecord(
+          request = request,
+          status = CommandStatus.CANCELLED,
+          result = null,
+          error = CommandError(code, message),
+          startedAtIso = startedAtIso,
+          startElapsed = startElapsed,
+        )
       }
 
       val remainingJobMs = jobTtlMs - (clock.elapsedRealtimeMs() - startElapsed)
