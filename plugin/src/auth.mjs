@@ -1,16 +1,17 @@
 import {createRemoteJWKSet,jwtVerify} from "jose";
 import {BridgeError, LIMITS} from "./policy.mjs";
-function config(env){
+export function authConfig(env){
   const {ISSUER:issuer,AUDIENCE:audience,JWKS_URL:jwks,RESOURCE_URL:resource,REQUIRED_SCOPE:scope}=env;
   let invites;try{invites=JSON.parse(env.INVITED_SUBJECTS_JSON??"[]");}catch{}
   if(![issuer,audience,jwks,resource,scope].every(x=>typeof x==="string"&&x.length>0)||audience!==resource||![issuer,jwks,resource].every(x=>{try{const u=new URL(x);return u.protocol==="https:"&&!u.username&&!u.password&&!u.hash&&!u.search;}catch{return false;}})||
      !Array.isArray(invites)||invites.length<1||invites.length>LIMITS.maxInvites||invites.some(x=>typeof x!=="string"||!x||x.length>256))throw new BridgeError("AUTH_NOT_CONFIGURED","Invite-only OAuth is not configured.");
+  if(new URL(resource).pathname!=="/mcp"||new URL(resource).href!==resource||new URL(jwks).origin!==new URL(issuer).origin||new Set(invites).size!==invites.length||!/^[-A-Za-z0-9:._]{1,100}$/.test(scope))throw new BridgeError("AUTH_NOT_CONFIGURED","Invalid OAuth resource configuration.");
   return {issuer,audience,jwks,resource,scope,invites};
 }
 let cached;
-export function resourceMetadata(env){const c=config(env);return {resource:c.resource,authorization_servers:[c.issuer],scopes_supported:[c.scope],bearer_methods_supported:["header"]};}
+export function resourceMetadata(env){const c=authConfig(env);return {resource:c.resource,authorization_servers:[c.issuer],scopes_supported:[c.scope],bearer_methods_supported:["header"]};}
 export async function authenticate(request,env){
-  const c=config(env);
+  const c=authConfig(env);
   if(new URL(request.url).origin+new URL(request.url).pathname!==c.resource)throw new BridgeError("UNAUTHORIZED","Incorrect resource URL.");
   const match=/^Bearer ([^\s]{1,8192})$/i.exec(request.headers.get("authorization")??"");
   if(!match)throw new BridgeError("UNAUTHORIZED","Valid OAuth access token required.");

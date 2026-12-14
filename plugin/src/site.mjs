@@ -7,6 +7,7 @@ const pages={
 "/terms":{title:"Use restrictions",body:`<span class="label">Development draft · Not final terms</span><h1>Use restrictions</h1><section><p>Private testing is limited to invited users and explicitly approved, owner-controlled HTTPS pages. Do not submit credentials, bypass access restrictions, automate unauthorized actions or attempt to evade usage limits. Browser and billing features are not available for public use.</p><p>Availability, supported tools and quotas may change during development. Final commercial terms, refund rules and service obligations require owner and legal review before payments or launch.</p></section>`}
 };
 export function siteResponse(path){
- const p=pages[path];if(!p)return null;
+ if(!Object.hasOwn(pages,path))return null;
+ const p=pages[path];
  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${p.title} · AIBridge</title><style>${css}</style></head><body><nav><strong><a href="/">AIBridge</a></strong><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Use restrictions</a></nav><main>${p.body}</main><footer>RevaMine Technologies · Private development preview</footer></body></html>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }

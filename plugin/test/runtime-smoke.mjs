@@ -70,3 +70,5 @@ assert.equal((await (await bill("balance",{owner:ownerA,now:fixedNow})).json()).
 assert.equal((await bill("dispute",{paymentId:capture.paymentId})).status,200);
 const frozen=await (await bill("balance",{owner:ownerA,now:fixedNow})).json();assert.equal(frozen.frozen,true);assert.equal(frozen.availableMilliCredits,0);
 console.log("PASS: real Durable Object sandbox billing: capture once under concurrency, wrong amount/state rejected, wallet isolation, atomic spend and dispute freeze");
+
+const rate=await Promise.all(Array.from({length:40},()=>get("/rate",{method:"POST"})));assert.equal(rate.filter(r=>r.ok).length,30);assert.equal(rate.filter(r=>r.status===429).length,10);console.log("PASS: atomic authenticated request admission");

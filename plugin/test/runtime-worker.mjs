@@ -11,6 +11,7 @@ export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
   if(path==="/admin"||path.startsWith("/admin/"))return handleAdmin(request,env);
   if(path==="/billing-sandbox"){const stub=env.BILLING_SANDBOX.get(env.BILLING_SANDBOX.idFromName("local-fixture-only"));return stub.fetch("https://sandbox.internal/",{method:"POST",body:await request.text()});}
+  if(path==="/rate"){try{return Response.json(await quotaCall(env,"request_admit",a));}catch(e){return Response.json({code:e.code},{status:429});}}
   if(path==="/ready")return new Response("ready");
   if(path==="/records"){
     const product={"@type":"Product",name:"Fixture widget",sku:"F1",url:"/widget",offers:{price:"99.00",priceCurrency:"INR"}};

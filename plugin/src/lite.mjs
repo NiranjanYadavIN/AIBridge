@@ -40,6 +40,7 @@ export async function fetchPage(url,fields,{fetcher=fetch,extract=extractHtml}={
   const start=Date.now();const signal=AbortSignal.timeout(LIMITS.timeoutMs);
   let response;
   try{response=await fetcher(url,{method:"GET",redirect:"manual",signal,headers:{accept:"text/html,application/xhtml+xml","user-agent":"AIBridge/0.1 (authorized read-only)"},cache:"no-store"});}catch{throw new BridgeError("FETCH_FAILED","Page request failed or timed out.");}
+  if(response.redirected||(response.url&&response.url!==url)){await response.body?.cancel();throw new BridgeError("BLOCKED_REDIRECT","Response URL does not match the authorized page.");}
   if(response.status>=300&&response.status<400){await response.body?.cancel();throw new BridgeError("BLOCKED_REDIRECT","Redirects are not followed.");}
   if(!response.ok){await response.body?.cancel();throw new BridgeError("HTTP_ERROR","Origin returned HTTP "+response.status+".");}
   if(!/^text\/html(?:;|$)/i.test(response.headers.get("content-type")??"")){await response.body?.cancel();throw new BridgeError("UNSUPPORTED_CONTENT","Only HTML pages are supported.");}

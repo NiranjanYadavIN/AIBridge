@@ -1,3 +1,4 @@
+import {admitRequest} from "./rate.mjs";
 import {browserStatus,reserveBrowser,attachSession,finishBrowser} from "./browser-meter.mjs";
 import {LIMITS, BridgeError} from "./policy.mjs";
 import {readSettings,updateSettings,defaults} from "./settings.mjs";
@@ -43,6 +44,13 @@ export class QuotaLedger {
         return Response.json({ok:true,...result});
       }
       if(typeof principal!=="string"||!/^[a-f0-9]{64}$/.test(principal))throw new BridgeError("INVALID_REQUEST","Invalid principal.");
+      if(op==="request_admit"){
+        await this.ctx.storage.transaction(async txn=>{
+          const next=admitRequest(await txn.get("requestRate"),principal,Date.now());
+          await txn.put("requestRate",next);
+        });
+        return Response.json({ok:true});
+      }
       if(["browser_reserve","browser_attach","browser_finish"].includes(op)){
         const result=await this.ctx.storage.transaction(async txn=>{
           const old=await txn.get("browser");

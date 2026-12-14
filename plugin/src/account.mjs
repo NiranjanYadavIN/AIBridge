@@ -27,7 +27,7 @@ const cookie=(name,value,max)=>name+"="+value+"; Max-Age="+max+"; Path=/; Secure
 const readCookie=(r,name)=>{const matches=(r.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(name+"="));return matches.length===1?matches[0].slice(name.length+1):null;};
 const STATE="__Host-aibridge-state",SESSION="__Host-aibridge-session";
 export async function createLogin(c,now=Date.now()){
- const flow={kind:"state",state:random(),nonce:random(),verifier:random(),exp:now+300000};
+ const flow={kind:"state",issuer:c.issuer,client:c.client,state:random(),nonce:random(),verifier:random(),exp:now+300000};
  const u=new URL(c.authorize);u.search=new URLSearchParams({response_type:"code",client_id:c.client,redirect_uri:c.callback,scope:"openid",state:flow.state,nonce:flow.nonce,code_challenge:await hash(flow.verifier),code_challenge_method:"S256"}).toString();
  return {url:u.href,flow,cookie:cookie(STATE,await seal(flow,c.key),300)};
 }
@@ -49,6 +49,7 @@ export async function handleAccount(req,env,{fetcher=fetch,meter=quotaCall,keySe
   if(u.pathname==="/account/login"&&req.method==="GET"){const login=await createLogin(c);return redirect(login.url,[login.cookie]);}
   if(u.pathname==="/account/callback"&&req.method==="GET"){
    const flow=await unseal(readCookie(req,STATE),c.key,"state");
+   if(flow.issuer!==c.issuer||flow.client!==c.client)throw new BridgeError("LOGIN_INVALID","Sign-in configuration changed.");
    if(u.searchParams.getAll("state").length!==1||u.searchParams.get("state")!==flow.state||u.searchParams.has("error")||u.searchParams.getAll("code").length!==1)throw new BridgeError("LOGIN_INVALID","Sign-in response invalid.");
    const code=u.searchParams.get("code");if(!code||code.length>2048)throw new BridgeError("LOGIN_INVALID","Sign-in response invalid.");
    const r=await fetcher(c.token,{method:"POST",redirect:"error",signal:AbortSignal.timeout(8000),headers:{"content-type":"application/x-www-form-urlencoded",accept:"application/json"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:c.callback,client_id:c.client,client_secret:c.secret,code_verifier:flow.verifier})});
@@ -56,11 +57,11 @@ export async function handleAccount(req,env,{fetcher=fetch,meter=quotaCall,keySe
    const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await boundedBytes(r.body,65536)));if(typeof data.id_token!=="string"||data.id_token.length>8192)throw new BridgeError("LOGIN_FAILED","Missing identity token.");
    const identity=await verifyIdentity(data.id_token,keySet??createRemoteJWKSet(new URL(c.jwks),{timeoutDuration:3000}),c,flow);
    const exp=Math.min(Date.now()+900000,identity.identityExp);
-   return redirect("/account",[cookie(STATE,"",0),cookie(SESSION,await seal({kind:"session",principal:identity.principal,sub:identity.sub,exp},c.key),Math.max(0,Math.floor((exp-Date.now())/1000)))]);
+   return redirect("/account",[cookie(STATE,"",0),cookie(SESSION,await seal({kind:"session",issuer:c.issuer,client:c.client,principal:identity.principal,sub:identity.sub,exp},c.key),Math.max(0,Math.floor((exp-Date.now())/1000)))]);
   }
   if(u.pathname==="/account/logout"&&req.method==="POST"){if(req.headers.get("origin")!==c.origin)return json({error:"ORIGIN_NOT_ALLOWED"},403);return redirect("/account",[cookie(SESSION,"",0),cookie(STATE,"",0)]);}
   if(u.pathname!=="/account"||req.method!=="GET")return json({error:"NOT_FOUND"},404);
-  let session;try{session=await unseal(readCookie(req,SESSION),c.key,"session");if(!c.invites.includes(session.sub)||!/^[a-f0-9]{64}$/.test(session.principal))throw Error();}catch{return page('<p>Private beta · invited accounts only.</p><a href="/account/login">Sign in with identity provider</a>');}
+  let session;try{session=await unseal(readCookie(req,SESSION),c.key,"session");if(session.issuer!==c.issuer||session.client!==c.client||!c.invites.includes(session.sub)||!/^[a-f0-9]{64}$/.test(session.principal))throw Error();}catch{return page('<p>Private beta · invited accounts only.</p><a href="/account/login">Sign in with identity provider</a>');}
   const d=await meter(env,"status",session.principal);
   const n=x=>Number.isSafeInteger(x)&&x>=0?String(x):"Unavailable";
   return page('<h2>Free allowance</h2><dl><dt>Remaining webpage reads</dt><dd>'+n(d.remainingReads)+'</dd><dt>Browser</dt><dd>'+(d.browserEnabled?"Enabled":"Disabled")+'</dd><dt>Daily browser seconds remaining</dt><dd>'+(d.browserEnabled?n(Math.floor(d.remainingDailyBrowserMs/1000)):"Unavailable")+'</dd><dt>Welcome seconds remaining</dt><dd>'+(d.browserEnabled?n(Math.floor(d.welcomeRemainingMs/1000)):"Unavailable")+'</dd></dl><p>No checkout or paid balance in private beta.</p><form method="post" action="/account/logout"><button type="submit">Sign out</button></form>');
