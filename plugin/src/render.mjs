@@ -2,10 +2,10 @@ import {BridgeError,authorizePages,registry,safeError,LIMITS,exactHttps} from ".
 import {quotaCall} from "./ledger.mjs";
 const EVAL_EXPRESSION=`(() => ({url:location.href,title:document.title.slice(0,512),headings:Array.from(document.querySelectorAll('h1,h2,h3')).slice(0,20).map(e=>({level:e.tagName.toLowerCase(),text:e.innerText.slice(0,200)})),text:(document.body?.innerText||'').slice(0,4000),links:Array.from(document.querySelectorAll('a[href]')).slice(0,20).map(e=>e.href.slice(0,1024)),ready:document.readyState}))()`;
 export function deadline(promise,ms){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new BridgeError("BROWSER_TIMEOUT","Browser operation timed out.")),ms);Promise.resolve(promise).then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});});}
+let nextCdpId=0;
 export function cdp(socket){
-  let id=0;
   return (method,params={},ms=3000)=>new Promise((resolve,reject)=>{
-    const seq=++id;const cleanup=()=>{clearTimeout(timer);socket.removeEventListener("message",onMessage);socket.removeEventListener("close",onClose);};
+    const seq=++nextCdpId;const cleanup=()=>{clearTimeout(timer);socket.removeEventListener("message",onMessage);socket.removeEventListener("close",onClose);};
     const onClose=()=>{cleanup();reject(new BridgeError("BROWSER_DISCONNECTED","Browser disconnected."));};
     const onMessage=event=>{let m;try{m=JSON.parse(String(event.data));}catch{return;}if(m.id!==seq)return;cleanup();if(m.error)reject(new BridgeError("CDP_ERROR","Browser command failed."));else resolve(m.result);};
     const timer=setTimeout(()=>{cleanup();reject(new BridgeError("BROWSER_TIMEOUT","Browser command timed out."));},ms);

@@ -10,7 +10,6 @@ import {renderPage,cdp} from "../src/render.mjs";
 const executable=process.env.AIBRIDGE_CHROME;
 assert.ok(executable,"Set AIBRIDGE_CHROME to a locally installed Chromium or Chrome");
 const profile=await mkdtemp(join(tmpdir(),"aibridge-browser-"));
-const origin="https://fixture.aibridge.invalid";
 // Use canonical owner fixture host and intercept ALL browser requests before network.
 const url="https://aibridge-fixture.com/catalog";
 const html="<html><head><title>Fixture before JS</title></head><body><h1>Starting</h1><p>Static</p><script>document.title='Fixture rendered';document.querySelector('h1').textContent='JS ready';document.querySelector('p').textContent='Inventory: 42';</script><a href='/catalog'>Catalog</a></body></html>";
